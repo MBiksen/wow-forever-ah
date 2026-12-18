@@ -56,6 +56,31 @@ def fetch_names(db, cl, budget_seconds=600):
     return done
 
 
+def fix_icons(db, cl):
+    """檢查圖示網址是否有效；壞掉的改用經典版的圖示，再不行就清空（網站會顯示空白框）。回傳修正的物品數。"""
+    import json
+    checked = set(json.loads(store.kv_get(db, "icons_ok") or "[]"))
+    urls = [r[0] for r in db.execute("SELECT DISTINCT icon FROM items WHERE icon IS NOT NULL AND icon<>''") if r[0] not in checked]
+    if not urls:
+        return 0
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        status = dict(zip(urls, pool.map(blizzard.url_ok, urls)))
+    fixed = 0
+    for url, ok in status.items():
+        if ok:
+            checked.add(url)
+        elif ok is False:
+            for (iid,) in db.execute("SELECT id FROM items WHERE icon=?", (url,)).fetchall():
+                alt = next((u for u in (cl.media_icon(iid, v) for v in ("classic1x", "classic")) if u and u != url and blizzard.url_ok(u)), "")
+                if alt:
+                    checked.add(alt)
+                db.execute("UPDATE items SET icon=? WHERE id=?", (alt, iid))
+                fixed += 1
+    db.execute("INSERT OR REPLACE INTO kv VALUES('icons_ok', ?)", (json.dumps(sorted(checked)),))
+    db.commit()
+    return fixed
+
+
 def set_output(name, value):
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
@@ -105,8 +130,10 @@ def main():
 
     names = fetch_names(db, cl)
     print(f"補上 {names} 個物品名稱")
+    icons = fix_icons(db, cl)
+    print(f"修正 {icons} 個失效的圖示")
 
-    changed = new or names > 0 or force
+    changed = new or names > 0 or icons > 0 or force
     if changed:
         t = time.time()
         n = export.write_site(db, out_dir, os.path.join(ROOT, "static"), {"ah_name": ah_name, "local": False})

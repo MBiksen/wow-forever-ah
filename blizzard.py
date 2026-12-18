@@ -156,6 +156,13 @@ class Client:
                 ts = None
         return d.get("auctions", []), ts, raw
 
+    def media_icon(self, item_id, version):
+        try:
+            _, _, md = self.get(f"/data/wow/media/item/{item_id}", kind="static", version=version)
+            return next((a.get("value") for a in md.get("assets", []) if a.get("key") == "icon"), None)
+        except ApiError:
+            return None
+
     def item(self, item_id):
         last = None
         # 永恆的物品資料庫不完整（許多舊物品會 404），查不到時改查經典版的資料
@@ -183,6 +190,18 @@ class Client:
                 "level": d.get("level") or 0,
             }
         raise last or ApiError(404, "item not found")
+
+
+def url_ok(url, timeout=20):
+    """圖示網址是否真的存在（Blizzard 的圖庫有些檔案會回 403）。網路錯誤時回傳 None 表示無法判斷。"""
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status == 200
+    except urllib.error.HTTPError as e:
+        return False if e.code in (403, 404, 410) else None
+    except Exception:
+        return None
 
 
 def _name(v):

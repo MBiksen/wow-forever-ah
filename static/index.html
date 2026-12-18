@@ -195,7 +195,7 @@ const itemName = r => r.name || `物品 #${r.item_id}`;
 const fmtTime = ts => ts ? new Date(ts*1000).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '—';
 const fmtHM = ts => new Date(ts*1000).toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', hour12:false});
 const fmtMDH = ts => { const d = new Date(ts*1000); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}時`; };
-const icon = (r, cls='') => r.icon ? `<img class="ico ${cls}" src="${esc(r.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="ico ${cls}"></span>`;
+const icon = (r, cls='') => r.icon ? `<img class="ico ${cls}" src="${esc(r.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.removeAttribute('src');this.style.visibility='hidden'">` : `<span class="ico ${cls}"></span>`;
 function spark(v){
   if(!v || v.length < 2) return DASH;
   const W = 96, H = 26, lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1;
