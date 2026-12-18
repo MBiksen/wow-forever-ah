@@ -2,8 +2,9 @@ name: Collect auction data
 
 on:
   schedule:
-    # Blizzard 約在每小時 14 分更新快照；排兩次是因為 GitHub 的排程常會延遲或漏跑
-    - cron: "24,54 * * * *"
+    # Blizzard 約在每小時 14 分更新快照。GitHub 的排程常延遲或漏跑，所以每 15 分鐘試一次；
+    # 沒有新快照時會直接結束，不會重複寫入。
+    - cron: "9,24,39,54 * * * *"
   workflow_dispatch:
 
 permissions:
