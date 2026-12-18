@@ -57,13 +57,15 @@ def fetch_names(db, cl, budget_seconds=600):
 
 
 def fix_icons(db, cl):
-    """檢查圖示網址是否有效；壞掉的改用經典版的圖示，再不行就清空（網站會顯示空白框）。回傳修正的物品數。"""
+    """Blizzard 永恆版圖庫的部分圖示時好時壞（間歇性 403）。打不開的改用穩定的經典版圖示；
+    經典版也沒有的維持原樣（網站會把載入失敗的圖隱藏）。回傳修正的物品數。"""
     import json
     checked = set(json.loads(store.kv_get(db, "icons_ok") or "[]"))
+    noalt = set(json.loads(store.kv_get(db, "icons_noalt") or "[]"))
     urls = [r[0] for r in db.execute("SELECT DISTINCT icon FROM items WHERE icon IS NOT NULL AND icon<>''") if r[0] not in checked]
     if not urls:
         return 0
-    with ThreadPoolExecutor(max_workers=12) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         status = dict(zip(urls, pool.map(blizzard.url_ok, urls)))
     fixed = 0
     for url, ok in status.items():
@@ -71,12 +73,17 @@ def fix_icons(db, cl):
             checked.add(url)
         elif ok is False:
             for (iid,) in db.execute("SELECT id FROM items WHERE icon=?", (url,)).fetchall():
-                alt = next((u for u in (cl.media_icon(iid, v) for v in ("classic1x", "classic")) if u and u != url and blizzard.url_ok(u)), "")
+                if iid in noalt:
+                    continue
+                alt = next((u for u in (cl.media_icon(iid, v) for v in ("classic1x", "classic")) if u and u != url and blizzard.url_ok(u)), None)
                 if alt:
                     checked.add(alt)
-                db.execute("UPDATE items SET icon=? WHERE id=?", (alt, iid))
-                fixed += 1
+                    db.execute("UPDATE items SET icon=? WHERE id=?", (alt, iid))
+                    fixed += 1
+                else:
+                    noalt.add(iid)
     db.execute("INSERT OR REPLACE INTO kv VALUES('icons_ok', ?)", (json.dumps(sorted(checked)),))
+    db.execute("INSERT OR REPLACE INTO kv VALUES('icons_noalt', ?)", (json.dumps(sorted(noalt)),))
     db.commit()
     return fixed
 
