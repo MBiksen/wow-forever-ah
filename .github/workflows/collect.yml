@@ -1,0 +1,88 @@
+name: Collect auction data
+
+on:
+  schedule:
+    # Blizzard 約在每小時 14 分更新快照；排兩次是因為 GitHub 的排程常會延遲或漏跑
+    - cron: "24,54 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write    # 把資料庫存到 Release、偶爾寫入保活檔
+  pages: write
+  id-token: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+env:
+  REGION: tw
+  VERSION: forever
+  REALM_ID: "1"
+  AH_ID: "113"
+  AH_NAME: "部落拍賣場 #113"
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Restore database
+        run: |
+          set -euo pipefail
+          gh release view data >/dev/null 2>&1 || gh release create data --title "Auction data" --notes "由排程自動維護的拍賣場資料庫，請勿手動刪除。"
+          if gh release view data --json assets --jq '.assets[].name' | grep -qx 'ah.db.gz'; then
+            # 資料庫存在時下載一定要成功，否則中止，避免用空資料庫蓋掉舊資料
+            gh release download data --pattern ah.db.gz --clobber
+            gunzip -f ah.db.gz
+          else
+            echo "還沒有資料庫，從頭開始"
+          fi
+
+      - name: Collect and export
+        id: collect
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python collect.py site ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+
+      - name: Save database
+        if: steps.collect.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          gzip -1 -k -f ah.db
+          gh release upload data ah.db.gz --clobber
+
+      - name: Upload site
+        if: steps.collect.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        if: steps.collect.outputs.changed == 'true'
+        id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: Keep schedule alive
+        # GitHub 會停用 60 天沒有活動的 repo 的排程，所以每 40 天自動寫入一次
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 40 * 86400 )) ]; then
+            date -u +%Y-%m-%d > .keepalive
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .keepalive
+            git commit -m "chore: keep scheduled workflow alive"
+            git push
+          fi

@@ -1,0 +1,9 @@
+# 金鑰與本機資料：絕對不要上傳
+config.json
+*.db
+*.db-wal
+*.db-shm
+*.db.gz
+
+site/
+__pycache__/

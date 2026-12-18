@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>永恆拍賣場資料庫</title>
+<meta name="robots" content="noindex">
+<style>
+:root{
+  color-scheme:dark;
+  --page:#0d1015; --surface:#161a21; --raised:#1d222b; --ink:#eceef2; --ink2:#98a0ad; --grid:#272d38; --axis:#3d4553;
+  --border:#262c36; --s1:#338ced; --s2:#e76624; --up:#53c556; --down:#eb6263; --wash:rgba(255,255,255,.045);
+  --accent:#e2b455; --accent-ink:#1b1405; --warnbg:#2e260d; --warnink:#f0d48a;
+  --q-poor:#9d9d9d; --q-common:#eceef2; --q-uncommon:#3fd13f; --q-rare:#4a9bff; --q-epic:#c06bff; --q-legendary:#ff9a2e;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --page:#f4f5f7; --surface:#ffffff; --raised:#f4f5f7; --ink:#191c21; --ink2:#616875; --grid:#e6e8ec; --axis:#c2c6cd;
+  --border:#dfe2e7; --s1:#257de0; --s2:#f47230; --up:#006c10; --down:#dc3c3d; --wash:rgba(11,11,11,.04);
+  --accent:#9a6a08; --accent-ink:#ffffff; --warnbg:#fff4d6; --warnink:#5c4300;
+  --q-poor:#777; --q-common:#191c21; --q-uncommon:#138a13; --q-rare:#0b63c9; --q-epic:#8a2be2; --q-legendary:#c96a00;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif}
+a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:18px;padding:0 20px;height:56px}
+.brand{font-size:17px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:9px}
+.brand i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,var(--accent) 55%,#8a5d0a);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+nav{display:flex;gap:2px}
+nav a{padding:7px 13px;border-radius:7px;color:var(--ink2);white-space:nowrap}
+nav a:hover{background:var(--wash);color:var(--ink)}
+nav a.on{color:var(--accent);background:var(--wash);font-weight:600}
+#gsearch{flex:1;max-width:420px;margin-left:auto}
+#pill{font-size:12px;color:var(--ink2);white-space:nowrap}
+main{max-width:1440px;margin:0 auto;padding:20px}
+.banner{background:var(--warnbg);color:var(--warnink);padding:8px 20px;font-size:13px;text-align:center}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 2px}
+.card .sub{color:var(--ink2);font-size:12px;margin:0 0 12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.row label{color:var(--ink2);font-size:13px;display:flex;align-items:center;gap:6px}
+input,select,button{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--axis);border-radius:8px;padding:7px 11px}
+input[type=checkbox]{accent-color:var(--accent)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{cursor:pointer}
+button:hover{background:var(--wash)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.chip{padding:4px 11px;border-radius:99px;font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--wash)}
+.chip i{width:8px;height:8px;border-radius:50%}
+.seg{display:inline-flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden}
+.seg button{border:none;border-radius:0;background:none;padding:6px 14px;color:var(--ink2)}
+.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.layout{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.side{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;position:sticky;top:72px;max-height:calc(100vh - 90px);overflow:auto}
+.side a{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:7px;color:var(--ink2);cursor:pointer}
+.side a:hover{background:var(--wash);color:var(--ink)}
+.side a.on{background:var(--wash);color:var(--accent);font-weight:600}
+.side a span{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.side .subs a{padding-left:24px;font-size:13px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
+th{color:var(--ink2);font-weight:500;font-size:12px;user-select:none}
+th.sort{cursor:pointer}
+th.sort:hover,th.act{color:var(--ink)}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover{background:var(--wash)}
+td.name a{display:inline-flex;align-items:center;gap:10px}
+td.name .t{display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+td.name .m{display:block;font-size:11px;color:var(--ink2)}
+td.name a:hover .t{text-decoration:underline}
+.ico{width:34px;height:34px;border-radius:6px;flex:none;background:var(--raised);border:1px solid var(--axis);object-fit:cover}
+.ico.lg{width:60px;height:60px;border-radius:10px}
+.POOR{color:var(--q-poor)}.COMMON{color:var(--q-common)}.UNCOMMON{color:var(--q-uncommon)}.RARE{color:var(--q-rare)}.EPIC{color:var(--q-epic)}.LEGENDARY{color:var(--q-legendary)}
+.coin{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 5px 0 2px;vertical-align:baseline}
+.coin.g{background:#e8b933}.coin.s{background:#b9c0c9}.coin.c{background:#c27a43}
+.up{color:var(--up)}.down{color:var(--down)}.dim{color:var(--ink2)}
+.star{border:none;background:none;padding:2px 6px;font-size:16px;color:var(--axis);line-height:1}
+.star.on{color:var(--accent)}
+.empty{color:var(--ink2);padding:28px;text-align:center}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;color:var(--ink2);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 15px}
+.tile .k{color:var(--ink2);font-size:12px}
+.tile .v{font-size:19px;font-weight:650;margin-top:3px}
+.tile .n{color:var(--ink2);font-size:12px;margin-top:2px}
+.tile .hl{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-top:5px}
+.tile .hl b{font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:980px){.grid2{grid-template-columns:1fr}}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.chart{position:relative}
+.chart svg{display:block;width:100%}
+.tip{position:absolute;pointer-events:none;background:var(--raised);border:1px solid var(--axis);box-shadow:0 6px 18px rgba(0,0,0,.35);border-radius:8px;padding:8px 10px;font-size:12px;white-space:nowrap;z-index:3;display:none}
+.tip b{display:block;margin-bottom:3px}
+.tip i.d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.ihead{display:flex;align-items:center;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.ihead h2{margin:0;font-size:22px}
+.depthbar{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(--s1);vertical-align:middle}
+.form{display:grid;grid-template-columns:140px 1fr;gap:10px 14px;max-width:640px;align-items:center}
+.form input,.form select{width:100%}
+.msg{margin-top:10px;font-size:13px}
+ol.steps{margin:0 0 14px;padding-left:20px;color:var(--ink2)}
+code{background:var(--wash);padding:1px 5px;border-radius:4px}
+.head2{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<header>
+  <a class="brand" href="#/db"><i></i>永恆拍賣場</a>
+  <nav>
+    <a href="#/db" data-p="db">資料庫</a>
+    <a href="#/rec" data-p="rec">行情推薦</a>
+    <a href="#/watch" data-p="watch">關注清單</a>
+    <a href="#/settings" data-p="settings">設定</a>
+  </nav>
+  <input id="gsearch" type="search" placeholder="搜尋物品名稱或 ID…" aria-label="搜尋物品">
+  <span id="pill"></span>
+  <button id="theme" title="切換深色／淺色" aria-label="切換深色或淺色">◐</button>
+</header>
+<main id="app"></main>
+
+<script>
+const $ = (s, el=document) => el.querySelector(s);
+const app = $('#app');
+let ST = null;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path, body){
+  const r = await fetch('/api/' + path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : undefined);
+  const d = await r.json();
+  if(!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
+$('#theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t; localStorage.setItem('theme', t); };
+
+/* ---------- 資料 ---------- */
+async function getJSON(path){
+  const r = await fetch(path, {cache:'no-cache'});
+  if(!r.ok) throw new Error(r.status === 404 ? '找不到資料' : '讀取資料失敗（' + r.status + '）');
+  return r.json();
+}
+let IDX = null, IDXV = null;
+async function loadIndex(){
+  const v = ST.last_ts + '-' + ST.named;
+  if(IDX && IDXV === v) return IDX;
+  const d = await getJSON('data/index.json?v=' + v);
+  IDX = d.rows.map(a => { const o = {}; d.cols.forEach((c, i) => o[c] = a[i]);
+    o.plan = {ready:!!o.p_ready, n:o.p_n, need:ST.plan_need, buy_at:o.p_buy_at, sell_at:o.p_sell_at, net:o.p_net, net_pct:o.p_net_pct,
+              pos:o.p_pos, sweep_qty:o.p_sweep_qty, sweep_cost:o.p_sweep_cost, sweep_profit:o.p_sweep_profit, signal:o.p_signal};
+    return o; });
+  IDXV = v; return IDX;
+}
+const getWatch = () => { try { return new Set(JSON.parse(localStorage.getItem('watch') || '[]')); } catch(e){ return new Set(); } };
+function setWatch(id, on){ const w = getWatch(); on ? w.add(id) : w.delete(id); localStorage.setItem('watch', JSON.stringify([...w])); }
+function sortRows(rows, key, desc){
+  return rows.slice().sort((a, b) => { const x = a[key], y = b[key];
+    if(x == null && y == null) return a.item_id - b.item_id; if(x == null) return 1; if(y == null) return -1;
+    const c = typeof x === 'string' ? x.localeCompare(y, 'zh-Hant') : x - y; return (desc ? -c : c) || a.item_id - b.item_id; });
+}
+
+/* ---------- 格式 ---------- */
+const DASH = '<span class="dim">—</span>';
+function money(c){
+  if(c == null) return DASH;
+  c = Math.round(c); const neg = c < 0; c = Math.abs(c);
+  const g = Math.floor(c/10000), s = Math.floor(c%10000/100), k = c%100;
+  let o = '';
+  if(g) o += `${g.toLocaleString()}<i class="coin g" title="金"></i>`;
+  if(s || g) o += `${s}<i class="coin s" title="銀"></i>`;
+  if(!g) o += `${k}<i class="coin c" title="銅"></i>`;
+  return (neg ? '-' : '') + o;
+}
+function moneyTxt(c){ c = Math.round(c); const g = Math.floor(c/10000), s = Math.floor(c%10000/100), k = c%100;
+  return g ? `${g.toLocaleString()}金${s ? s+'銀' : ''}` : s ? `${s}銀${k ? k+'銅' : ''}` : `${k}銅`; }
+const num = (v, d=1) => v == null ? DASH : (+v).toLocaleString(undefined, {maximumFractionDigits: v >= 100 ? 0 : d});
+const pctTxt = v => v == null ? DASH : (v*100).toFixed(0) + '%';
+const hourTxt = h => h == null ? DASH : `${String(h).padStart(2,'0')}:00`;
+function chg(v){
+  if(v == null) return DASH;
+  const p = Math.abs(v*100).toFixed(Math.abs(v) < 0.1 ? 1 : 0) + '%';
+  return v > 0.001 ? `<span class="up">▲ ${p}</span>` : v < -0.001 ? `<span class="down">▼ ${p}</span>` : '<span class="dim">0%</span>';
+}
+function margin(r){
+  if(r.margin == null) return DASH;
+  return `<span class="${r.margin > 0 ? 'up' : 'dim'}">${money(r.margin)}（${pctTxt(r.margin_pct)}）</span>`;
+}
+const itemName = r => r.name || `物品 #${r.item_id}`;
+const fmtTime = ts => ts ? new Date(ts*1000).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '—';
+const fmtHM = ts => new Date(ts*1000).toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', hour12:false});
+const fmtMDH = ts => { const d = new Date(ts*1000); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}時`; };
+const icon = (r, cls='') => r.icon ? `<img class="ico ${cls}" src="${esc(r.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="ico ${cls}"></span>`;
+function spark(v){
+  if(!v || v.length < 2) return DASH;
+  const W = 96, H = 26, lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1;
+  const p = v.map((y, i) => `${(i/(v.length-1)*(W-2)+1).toFixed(1)},${(H-3-(y-lo)/sp*(H-6)).toFixed(1)}`).join(' ');
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${p}" fill="none" stroke="var(--s1)" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+}
+
+const SIG = {buy:['▼ 買入區', 'up'], sell:['▲ 賣出區', 'down'], wait:['● 觀望', 'dim'], flat:['價差太小', 'dim'], none:['目前無貨', 'dim']};
+function signalTag(p){
+  if(!p) return DASH;
+  if(!p.ready) return `<span class="dim">累積中 ${p.n}/${p.need}</span>`;
+  const [t, c] = SIG[p.signal]; return `<b class="${c}">${t}</b>`;
+}
+function posBar(p){
+  if(!p || !p.ready || p.pos == null) return DASH;
+  return `<span title="目前最低價比過去 7 天中 ${(p.pos*100).toFixed(0)}% 的時間都貴（0% = 最便宜，100% = 最貴）" style="display:inline-flex;align-items:center;gap:8px">
+    <span style="position:relative;display:inline-block;width:80px;height:6px;border-radius:3px;background:var(--grid)"><span style="position:absolute;left:25%;width:50%;top:0;bottom:0;background:var(--axis)"></span><span style="position:absolute;left:calc(${(p.pos*100).toFixed(0)}% - 5px);top:-3px;width:10px;height:12px;border-radius:3px;background:var(--ink)"></span></span>${(p.pos*100).toFixed(0)}%</span>`;
+}
+
+/* ---------- 表格 ---------- */
+const COLS = {
+  name:    {t:'物品', k:'name', cls:'name', f:r => `<a href="#/item/${r.item_id}">${icon(r)}<span><span class="t ${esc(r.quality||'')}">${esc(itemName(r))}</span><span class="m">${esc([r.cls, r.subcls].filter((x,i,a) => x && a.indexOf(x) === i).join(' · ') || 'ID ' + r.item_id)}</span></span></a>`},
+  cur:     {t:'最低價', k:'cur_min', f:r => money(r.cur_min)},
+  med:     {t:'7日中位價', k:'med', f:r => money(r.med)},
+  chg:     {t:'24h 漲跌', k:'chg24', f:r => chg(r.chg24)},
+  lo7:     {t:'7日低點', k:'lo7', f:r => money(r.lo7)},
+  hi7:     {t:'7日高點', k:'hi7', f:r => money(r.hi7)},
+  spark:   {t:'7日走勢', f:r => spark(r.spark)},
+  vs:      {t:'對比中位價', k:'vs_med', f:r => chg(r.vs_med)},
+  volat:   {t:'波動幅度', k:'volat', f:r => pctTxt(r.volat)},
+  sold:    {t:'日銷量(估)', k:'sold_day', f:r => num(r.sold_day)},
+  qty:     {t:'數量', k:'cur_qty', f:r => num(r.cur_qty, 0)},
+  vendor:  {t:'商店價', k:'vendor', f:r => r.vendor ? money(r.vendor) : DASH},
+  vprofit: {t:'每個可賺', f:r => `<span class="up">${money(r.vendor - r.cur_min)}</span>`},
+  pos:     {t:'目前位置', f:r => posBar(r.plan)},
+  buyat:   {t:'買入區 ≤', f:r => r.plan && r.plan.ready ? money(r.plan.buy_at) : DASH},
+  sellat:  {t:'賣出區 ≥', f:r => r.plan && r.plan.ready ? money(r.plan.sell_at) : DASH},
+  net:     {t:'每個淨賺(扣5%)', f:r => r.plan && r.plan.ready ? `<span class="${r.plan.net > 0 ? 'up' : 'dim'}">${money(r.plan.net)}（${pctTxt(r.plan.net_pct)}）</span>` : DASH},
+  sweep:   {t:'現在可掃', f:r => r.plan && r.plan.ready ? (r.plan.sweep_qty ? `${r.plan.sweep_qty.toLocaleString()} 個` : '<span class="dim">0</span>') : DASH},
+  signal:  {t:'訊號', f:r => signalTag(r.plan)},
+  buyh:    {t:'便宜時段', k:'buy_hour', f:r => hourTxt(r.buy_hour)},
+  sellh:   {t:'昂貴時段', k:'sell_hour', f:r => hourTxt(r.sell_hour)},
+  margin:  {t:'時段價差(扣5%)', k:'margin_pct', f:margin},
+  profit:  {t:'估計日獲利', k:'profit_day', f:r => money(r.profit_day)},
+  star:    {t:'關注', f:r => { const w = getWatch().has(r.item_id); return `<button class="star ${w?'on':''}" data-star="${r.item_id}" data-on="${w?1:0}" title="加入/移除關注" aria-label="關注">${w?'★':'☆'}</button>`; }},
+};
+function table(rows, cols, sort, emptyMsg){
+  if(!rows.length) return `<div class="empty">${emptyMsg || '沒有符合條件的物品'}</div>`;
+  const th = cols.map(c => { const C = COLS[c], s = sort && C.k, act = sort && sort.key === C.k;
+    return `<th class="${s?'sort':''} ${act?'act':''}" ${s?`data-sort="${C.k}"`:''}>${C.t}${act ? (sort.desc ? ' ↓' : ' ↑') : ''}</th>`; }).join('');
+  const tb = rows.map(r => '<tr>' + cols.map(c => `<td class="${COLS[c].cls||''}">${COLS[c].f(r)}</td>`).join('') + '</tr>').join('');
+  return `<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-star]');
+  if(!b) return;
+  const on = b.dataset.on !== '1';
+  setWatch(+b.dataset.star, on);
+  b.dataset.on = on ? 1 : 0; b.classList.toggle('on', on);
+  b.textContent = b.dataset.label ? (on ? '★ 已關注' : '☆ 加入關注') : (on ? '★' : '☆');
+  if(location.hash.startsWith('#/watch') && !on) route();
+});
+
+/* ---------- 圖表（SVG） ---------- */
+function niceTicks(lo, hi, n){
+  const raw = (hi - lo) / n || 1, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1,2,2.5,5,10].map(m => m*mag).find(s => s >= raw) || raw;
+  const out = []; for(let v = Math.ceil(lo/step)*step; v <= hi + step*1e-6; v += step) out.push(v);
+  return out;
+}
+// type: line | bar | range（range 的點為 [x, 低, 高, 平均]）
+function chart(el, o){
+  el.classList.add('chart'); el.innerHTML = '';
+  const type = o.type || 'line', isRange = type === 'range', bar = type === 'bar';
+  const ys = o.series.flatMap(s => s.pts.flatMap(p => isRange ? [p[1], p[2]] : [p[1]])).filter(v => v != null);
+  if(ys.length) for(const h of o.hlines || []) ys.push(h.y);
+  if(!ys.length){ el.innerHTML = `<div class="empty">${o.empty || '尚無資料'}</div>`; return; }
+  const W = el.clientWidth || 600, H = o.height || 240, m = {l:64, r:16, t:24, b:26};
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const xs = [...new Set(o.series.flatMap(s => s.pts.map(p => p[0])))].sort((a,b) => a-b);
+  let x0 = o.x0 ?? xs[0], x1 = o.x1 ?? xs[xs.length-1];
+  const stepX = o.stepX || (xs.length > 1 ? Math.min(...xs.slice(1).map((x,i) => x - xs[i])) : 1);
+  if(bar || isRange || x0 === x1){ x0 -= stepX/2; x1 += stepX/2; }
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if(bar){ y0 = 0; y1 = y1 || 1; }
+  else { const pad = (y1 - y0)*0.14 || y1*0.05 || 1; y0 = Math.max(0, y0 - pad); y1 += pad; }
+  const [div, unit] = o.money === false ? [1, o.unit||''] : y1 >= 10000 ? [10000,'金'] : y1 >= 100 ? [100,'銀'] : [1,'銅'];
+  const X = x => m.l + (x - x0)/(x1 - x0)*pw, Y = y => m.t + (1 - (y - y0)/(y1 - y0))*ph;
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(o.label||'圖表')}">`;
+  for(const t of niceTicks(y0/div, y1/div, 4)){
+    if(o.money === false && !Number.isInteger(t)) continue;
+    const y = Y(t*div);
+    s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/>`
+       + `<text x="${m.l-8}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--ink2)">${(+t.toFixed(2)).toLocaleString()}${unit}</text>`;
+  }
+  s += `<line x1="${m.l}" x2="${W-m.r}" y1="${m.t+ph}" y2="${m.t+ph}" stroke="var(--axis)"/>`;
+  for(const [x, lab] of o.xTicks || [])
+    if(x >= x0 && x <= x1) s += `<text x="${X(x)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--ink2)">${esc(lab)}</text>`;
+  const bw = Math.max(1, Math.min(34, pw/((x1-x0)/stepX) - 2));
+  for(const se of o.series){
+    if(isRange){
+      for(const [x, lo, hi, avg] of se.pts){ if(lo == null) continue;
+        const top = Y(hi), h = Math.max(3, Y(lo) - top), w = Math.min(bw, 16);
+        s += `<rect x="${X(x)-w/2}" y="${top}" width="${w}" height="${h}" rx="${Math.min(4, w/2)}" fill="${se.color}" opacity=".85"/>`;
+        if(avg != null) s += `<line x1="${X(x)-w/2-3}" x2="${X(x)+w/2+3}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>`;
+      }
+    } else if(bar){
+      const r = Math.min(4, bw/2);
+      for(const [x, y] of se.pts){ if(!y) continue;
+        const h = Math.max(1, m.t + ph - Y(y)), bx = X(x) - bw/2, by = m.t + ph - h, rr = Math.min(r, h);
+        s += `<path d="M${bx},${by+h}V${by+rr}Q${bx},${by} ${bx+rr},${by}H${bx+bw-rr}Q${bx+bw},${by} ${bx+bw},${by+rr}V${by+h}Z" fill="${se.color}"/>`;
+      }
+    } else {
+      let d = '', pen = false; const live = se.pts.filter(p => p[1] != null);
+      for(const [x, y] of se.pts){ if(y == null){ pen = false; continue; } d += (pen ? 'L' : 'M') + X(x).toFixed(1) + ',' + Y(y).toFixed(1); pen = true; }
+      s += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if(o.dots || live.length <= 3) for(const [x, y] of live) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="4" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/>`;
+    }
+  }
+  for(const h of o.hlines || []){
+    const y = Y(h.y);
+    s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/>`
+       + `<text x="${W-m.r-4}" y="${y-5}" text-anchor="end" font-size="11" font-weight="600" fill="var(--ink)" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${esc(h.label)}</text>`;
+  }
+  for(const mk of o.marks || []){
+    const px = X(mk.x), py = Y(mk.y), above = mk.above !== false;
+    const anchor = px > W - 90 ? 'end' : px < m.l + 60 ? 'start' : 'middle';
+    s += `<circle cx="${px}" cy="${py}" r="5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>`
+       + `<text x="${px}" y="${above ? py - 10 : py + 18}" text-anchor="${anchor}" font-size="11" font-weight="600" fill="var(--ink)" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${esc(mk.label)}</text>`;
+  }
+  s += `<line class="cross" y1="${m.t}" y2="${m.t+ph}" stroke="var(--axis)" style="display:none"/><g class="hd"></g></svg><div class="tip"></div>`;
+  el.innerHTML = s;
+  const svg = $('svg', el), cross = $('.cross', el), hd = $('.hd', el), tip = $('.tip', el);
+  const maps = o.series.map(se => new Map(se.pts.map(p => [p[0], p])));
+  const val = v => o.money === false ? num(v) + (o.unit||'') : money(v);
+  svg.addEventListener('mousemove', e => {
+    const rc = svg.getBoundingClientRect(), mx = (e.clientX - rc.left)/rc.width*W;
+    const xv = x0 + (mx - m.l)/pw*(x1 - x0);
+    let best = xs[0]; for(const x of xs) if(Math.abs(x - xv) < Math.abs(best - xv)) best = x;
+    const px = X(best);
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.style.display = '';
+    let html = `<b>${esc(o.xLabel ? o.xLabel(best) : best)}</b>`, dots = '';
+    o.series.forEach((se, i) => { const p = maps[i].get(best);
+      if(isRange){ if(p && p[1] != null) html += `<div>高點：${val(p[2])}</div><div>平均：${val(p[3])}</div><div>低點：${val(p[1])}</div>`; return; }
+      const v = p ? p[1] : null;
+      html += `<div><i class="d" style="background:${se.color}"></i>${esc(se.name)}：${v == null ? '—' : val(v)}</div>`;
+      if(v != null && !bar) dots += `<circle cx="${px}" cy="${Y(v)}" r="4.5" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/>`; });
+    hd.innerHTML = dots; tip.innerHTML = html; tip.style.display = 'block';
+    const left = px/W*rc.width; tip.style.top = '6px';
+    tip.style.left = (left > rc.width*0.6 ? left - tip.offsetWidth - 12 : left + 12) + 'px';
+  });
+  svg.addEventListener('mouseleave', () => { cross.style.display = 'none'; hd.innerHTML = ''; tip.style.display = 'none'; });
+}
+const C1 = 'var(--s1)', C2 = 'var(--s2)';
+
+/* ---------- 共用 ---------- */
+function needData(){
+  if(ST.snapshots) return '';
+  if(!ST.local) return '<div class="card"><h2>還沒有資料</h2><p class="sub" style="margin:0">雲端排程還沒抓到第一份拍賣場快照，請稍後再回來看。</p></div>';
+  return `<div class="card"><h2>還沒有資料</h2><p class="sub">${ST.configured ? '已完成設定，正在等待第一份拍賣場快照。' : '請先到「設定」頁填入 Blizzard API 金鑰並選擇拍賣場。'}</p><a href="#/settings"><button class="primary">前往設定</button></a></div>`;
+}
+const spanDays = () => ST.first_ts ? (ST.last_ts - ST.first_ts)/86400 : 0;
+
+/* ---------- 資料庫 ---------- */
+const QUALS = [['POOR','粗糙'],['COMMON','普通'],['UNCOMMON','優秀'],['RARE','精良'],['EPIC','史詩'],['LEGENDARY','傳說']];
+const dbS = {q:'', sort:'cur_qty', desc:true, page:0, cls:'', subcls:'', quals:new Set(), stock:true};
+function buildCats(rows){
+  const m = new Map(); let unnamed = 0;
+  for(const r of rows){ if(!r.name){ unnamed++; continue; }
+    const c = r.cls || '其他', sname = r.subcls || '其他';
+    if(!m.has(c)) m.set(c, {name:c, n:0, subs:new Map()});
+    const o = m.get(c); o.n++; o.subs.set(sname, (o.subs.get(sname) || 0) + 1); }
+  const cats = [...m.values()].sort((a, b) => b.n - a.n);
+  cats.forEach(c => c.subs = [...c.subs].map(([name, n]) => ({name, n})).sort((a, b) => b.n - a.n));
+  return {cats, unnamed, total:rows.length};
+}
+async function pageDb(){
+  if(!ST.snapshots){ app.innerHTML = needData(); return; }
+  const size = 50, all = await loadIndex(), cats = buildCats(all);
+  app.innerHTML = `<div class="layout"><aside class="side" id="side"></aside><div>
+    ${ST.names_left ? `<div class="card" style="background:var(--warnbg);color:var(--warnink);padding:10px 16px">正在背景下載物品名稱與圖示，還剩約 ${ST.names_left.toLocaleString()} 個（下載完才會出現在分類裡）。</div>` : ''}
+    <div class="card"><div class="row">
+      <input id="q" type="search" placeholder="在目前分類中搜尋…" style="width:240px" value="${esc(dbS.q)}">
+      ${QUALS.map(([k,t]) => `<button class="chip ${dbS.quals.has(k)?'on':''}" data-q="${k}"><i style="background:var(--q-${k.toLowerCase()})"></i>${t}</button>`).join('')}
+      <label><input type="checkbox" id="stock" ${dbS.stock?'checked':''}>只顯示目前有貨</label>
+    </div><div id="tbl"></div><div class="pager" id="pager"></div></div></div></div>`;
+  const side = () => { $('#side').innerHTML =
+    `<a class="${!dbS.cls?'on':''}" data-c="">全部<span>${cats.total.toLocaleString()}</span></a>` +
+    cats.cats.map(c => `<a class="${dbS.cls===c.name && !dbS.subcls?'on':''}" data-c="${esc(c.name)}">${esc(c.name)}<span>${c.n.toLocaleString()}</span></a>` +
+      (dbS.cls === c.name && c.subs.length > 1 ? `<div class="subs">${c.subs.map(s => `<a class="${dbS.subcls===s.name?'on':''}" data-c="${esc(c.name)}" data-s="${esc(s.name)}">${esc(s.name)}<span>${s.n}</span></a>`).join('')}</div>` : '')).join('') +
+    (cats.unnamed ? `<a class="${dbS.cls==='?'?'on':''}" data-c="?">尚未取得名稱<span>${cats.unnamed.toLocaleString()}</span></a>` : ''); };
+  const load = () => {
+    const q = dbS.q.toLowerCase();
+    let rows = all.filter(r =>
+      (!q || (r.name || '').toLowerCase().includes(q) || String(r.item_id) === q) &&
+      (!dbS.cls || (dbS.cls === '?' ? !r.name : (r.name && (r.cls || '其他') === dbS.cls))) &&
+      (!dbS.subcls || (r.subcls || '其他') === dbS.subcls) &&
+      (!dbS.quals.size || dbS.quals.has(r.quality)) && (!dbS.stock || r.cur_min != null));
+    rows = sortRows(rows, dbS.sort, dbS.desc);
+    const pages = Math.max(1, Math.ceil(rows.length/size)); dbS.page = Math.min(dbS.page, pages - 1);
+    $('#tbl').innerHTML = table(rows.slice(dbS.page*size, (dbS.page+1)*size), ['name','cur','chg','lo7','hi7','spark','qty','sold','vendor','star'], {key:dbS.sort, desc:dbS.desc});
+    $('#pager').innerHTML = `共 ${rows.length.toLocaleString()} 項　<button id="pv" ${dbS.page<=0?'disabled':''}>上一頁</button> ${dbS.page+1} / ${pages} <button id="nx" ${dbS.page>=pages-1?'disabled':''}>下一頁</button>`;
+    $('#pv').onclick = () => { dbS.page--; load(); window.scrollTo(0, 0); }; $('#nx').onclick = () => { dbS.page++; load(); window.scrollTo(0, 0); };
+    $('#tbl').querySelectorAll('th.sort').forEach(th => th.onclick = () => {
+      const k = th.dataset.sort; if(dbS.sort === k) dbS.desc = !dbS.desc; else { dbS.sort = k; dbS.desc = k !== 'name'; } dbS.page = 0; load(); });
+  };
+  $('#side').onclick = e => { const a = e.target.closest('a'); if(!a) return;
+    dbS.cls = a.dataset.c; dbS.subcls = a.dataset.s || ''; dbS.page = 0; side(); load(); };
+  let tm; $('#q').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { dbS.q = e.target.value.trim(); dbS.page = 0; load(); }, 200); };
+  app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const k = b.dataset.q;
+    dbS.quals.has(k) ? dbS.quals.delete(k) : dbS.quals.add(k); b.classList.toggle('on'); dbS.page = 0; load(); });
+  $('#stock').onchange = e => { dbS.stock = e.target.checked; dbS.page = 0; load(); };
+  side(); load();
+}
+let gt; $('#gsearch').oninput = e => { clearTimeout(gt); gt = setTimeout(() => {
+  dbS.q = e.target.value.trim(); dbS.cls = ''; dbS.subcls = ''; dbS.page = 0; dbS.stock = false;
+  if(location.hash === '#/db') route(); else location.hash = '#/db'; }, 300); };
+
+/* ---------- 行情推薦 ---------- */
+const recF = {min_price:'', min_sold:'1'};
+async function pageRec(){
+  if(!ST.snapshots){ app.innerHTML = needData(); return; }
+  const all = await loadIndex(), n = ST.snapshots, days = spanDays(), LIM = 25;
+  const need = (k, txt) => n >= k ? '目前沒有符合條件的物品' : `${txt}（目前只有 ${n} 份快照，約每小時增加一份）`;
+  app.innerHTML = `
+    <div class="card" style="padding:12px 18px"><div class="row" style="margin:0">
+      <span class="dim">已累積 ${n} 份快照（${days.toFixed(1)} 天）。</span>
+      <label>中位價至少 <input id="fp" type="number" min="0" step="0.1" style="width:90px" value="${esc(recF.min_price)}" placeholder="0"> 金</label>
+      <label>日銷量至少 <input id="fs" type="number" min="0" step="1" style="width:80px" value="${esc(recF.min_sold)}"> 個</label>
+    </div></div><div id="rec"></div>`;
+  const load = () => {
+    recF.min_price = $('#fp').value; recF.min_sold = $('#fs').value;
+    const mp = (+recF.min_price || 0)*10000, ms = +recF.min_sold || 0;
+    const base = all.filter(r => (r.med || 0) >= mp && (r.sold_day || 0) >= ms);
+    const top = (rows, score) => rows.map(r => [score(r), r]).sort((a, b) => b[0] - a[0]).slice(0, LIM).map(x => x[1]);
+    const buy = top(base.filter(r => r.plan.ready && r.plan.signal === 'buy' && r.plan.sweep_profit > 0), r => r.plan.sweep_profit);
+    const vendor = top(all.filter(r => r.vendor > 0 && r.cur_min != null && r.cur_min < r.vendor), r => r.vendor - r.cur_min);
+    const cheap = top(base.filter(r => r.n_snaps >= 12 && r.vs_med != null && r.vs_med <= -0.15 && r.med*0.95 > r.cur_min), r => (r.med*0.95 - r.cur_min)*Math.min(r.sold_day, r.cur_qty));
+    const flip = top(base.filter(r => r.n_snaps >= 36 && r.margin_pct >= 0.05), r => r.profit_day || 0);
+    const hot = top(base, r => (r.sold_day || 0)*(r.avg_market || 0));
+    $('#rec').innerHTML = `
+      <div class="card"><h2>現在在買入區：有低價貨可以掃</h2>
+        <p class="sub">目前最低價落在近 7 天最便宜的 25% 區間，依「全掃後在賣出區賣掉的預估獲利」排序。</p>
+        ${table(buy, ['name','cur','buyat','sellat','net','sweep','pos','sold','star'], null, need(ST.plan_need, `需要至少 ${ST.plan_need} 份快照才能算出買入區`))}</div>
+      <div class="card"><h2>低於商店價：買來直接賣 NPC</h2>
+        <p class="sub">目前最低價比賣給 NPC 的價格還低。不需要歷史資料；下手前請在遊戲內再確認一次價格。</p>
+        ${table(vendor, ['name','cur','vendor','vprofit','qty','star'], null, '目前沒有低於商店價的物品')}</div>
+      <div class="card"><h2>現在偏便宜：低於 7 日中位價 15% 以上</h2>
+        <p class="sub">目前最低價明顯低於平常水準，而且有在賣。</p>
+        ${table(cheap, ['name','cur','med','vs','spark','qty','sold','star'], null, need(12, '需要至少 12 份快照才能判斷「平常價」'))}</div>
+      <div class="card"><h2>早買晚賣：一天內時段價差最大</h2>
+        <p class="sub">一天內最便宜與最貴時段的平均價差（已扣 ${ST.ah_cut*100}% 手續費）。估計日獲利 = 價差 × 日銷量 × ${ST.share*100}%。</p>
+        ${table(flip, ['name','cur','buyh','sellh','margin','sold','profit','star'], null, need(36, '需要至少 36 份快照、涵蓋一天中的大部分時段'))}</div>
+      <div class="card"><h2>熱銷：估計成交金額最高</h2>
+        <p class="sub">估計日銷量 × 平均價。流動性高，掛單容易賣掉。</p>
+        ${table(ms > 0 || n >= 2 ? hot.filter(r => r.sold_day > 0) : [], ['name','cur','med','volat','spark','sold','qty','star'], null, need(2, '需要至少 2 份快照才能估計成交量'))}</div>`;
+  };
+  $('#fp').onchange = load; $('#fs').onchange = load;
+  load();
+}
+
+/* ---------- 關注清單 ---------- */
+const wS = {sort:'name', desc:false};
+async function pageWatch(){
+  const all = ST.snapshots ? await loadIndex() : [], byId = new Map(all.map(r => [r.item_id, r]));
+  app.innerHTML = `<div class="card"><div class="row">
+    <input id="addid" type="number" placeholder="物品 ID" style="width:130px"><button id="add">加入關注</button>
+    <span class="dim" style="font-size:12px">在任何表格或物品頁按 ☆ 也能加入。關注清單存在這個瀏覽器裡，換裝置要重新加。</span></div>
+    <p class="sub">買入區 = 近 7 天裡最便宜的 25% 時間的價位；賣出區 = 最貴的 25% 時間的價位。目前位置 0% 表示現在是 7 天來最便宜，100% 表示最貴。</p><div id="tbl"></div></div>`;
+  const load = () => {
+    const rows = sortRows([...getWatch()].map(id => byId.get(id) || {item_id:id, plan:null}), wS.sort, wS.desc);
+    $('#tbl').innerHTML = table(rows, ['name','cur','signal','pos','buyat','sellat','net','sweep','spark','sold','star'], {key:wS.sort, desc:wS.desc}, '還沒有關注任何物品。到「資料庫」按 ☆ 加入。');
+    $('#tbl').querySelectorAll('th.sort').forEach(th => th.onclick = () => {
+      const k = th.dataset.sort; if(wS.sort === k) wS.desc = !wS.desc; else { wS.sort = k; wS.desc = k !== 'name'; } load(); });
+  };
+  $('#add').onclick = () => { const v = +$('#addid').value; if(v > 0){ setWatch(v, true); $('#addid').value = ''; load(); } };
+  load();
+}
+
+/* ---------- 物品頁 ---------- */
+let detailDays = 7, hiloMode = 'daily';
+const RANGES = [[1,'24 小時'],[7,'7 天'],[30,'30 天']];
+function profiles(series){
+  const hs = Array(24).fill(0), hn = Array(24).fill(0), ws = Array(7).fill(0), wn = Array(7).fill(0);
+  for(const r of series){ if(!r[1]) continue; const d = new Date(r[0]*1000), h = d.getHours(), w = (d.getDay() + 6) % 7;
+    hs[h] += r[1]; hn[h]++; ws[w] += r[1]; wn[w]++; }
+  return {hours:hs.map((v, h) => ({h, price:hn[h] ? v/hn[h] : null})), wdays:ws.map((v, d) => ({d, price:wn[d] ? v/wn[d] : null}))};
+}
+async function pageItem(id){
+  let d;
+  try { d = await getJSON(`data/item/${id}.json?v=${ST.last_ts}-${ST.named}`); }
+  catch(e){ app.innerHTML = `<div class="card"><h2>物品 #${id}</h2><p class="sub" style="margin:0">這個物品在近期的拍賣場快照裡沒有出現過，所以沒有資料。</p></div>`; return; }
+  d.series = d.series.filter(r => r[0] >= ST.last_ts - detailDays*86400);
+  Object.assign(d, profiles(d.series)); d.watched = getWatch().has(id);
+  const s = d.summary || {}, info = d.info || {}, name = info.name || `物品 #${id}`, R = d.ranges;
+  const hl = (r, label) => `<div class="tile"><div class="k">${label}</div>${r
+    ? `<div class="hl"><span class="dim">高</span><b>${money(r.hi)}</b><span class="dim">${fmtMDH(r.hi_ts)}</span></div><div class="hl"><span class="dim">低</span><b>${money(r.lo)}</b><span class="dim">${fmtMDH(r.lo_ts)}</span></div><div class="n">平均 ${money(r.avg)}　波動 ${pctTxt((r.hi-r.lo)/r.lo)}</div>`
+    : '<div class="v dim">—</div>'}</div>`;
+  app.innerHTML = `
+    <div class="ihead"><a href="javascript:history.back()" class="dim">← 返回</a>${icon(info, 'lg')}
+      <div><h2 class="${esc(info.quality||'')}">${esc(name)}</h2><div class="dim">${esc([info.cls, info.subcls].filter((x,i,a) => x && a.indexOf(x) === i).join(' · '))}${info.req_level ? '　需要等級 ' + info.req_level : ''}　ID ${id}${info.sell_price ? '　商店價 ' + money(info.sell_price) : ''}</div></div>
+      <button class="star ${d.watched?'on':''}" style="font-size:14px;border:1px solid var(--axis);padding:6px 12px" data-label="1" data-star="${id}" data-on="${d.watched?1:0}">${d.watched?'★ 已關注':'☆ 加入關注'}</button>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="k">目前最低價</div><div class="v">${money(s.cur_min)}</div><div class="n">24 小時 ${chg(s.chg24)}　在架 ${num(s.cur_qty, 0)} 個</div><div class="n">估計日銷量 ${num(s.sold_day)}</div></div>
+      ${hl(R.d1, '近 24 小時高低點')}${hl(R.d7, '近 7 天高低點')}${hl(R.d30, '近 30 天高低點')}
+    </div>
+    ${planCard(d.plan)}
+    <div class="card"><div class="head2"><div><h2>價格走勢</h2><p class="sub">最低價 = 當下最便宜的一筆；市場價 = 最便宜的 30% 數量的加權平均。圖上標出這段期間的最高與最低點。</p></div>
+      <div class="seg" id="rng">${RANGES.map(([n,t]) => `<button data-d="${n}" class="${n===detailDays?'on':''}">${t}</button>`).join('')}</div></div>
+      <div class="legend"><span><i style="background:${C1}"></i>最低價</span><span><i style="background:${C2}"></i>市場價</span></div><div id="c1"></div></div>
+    <div class="card"><div class="head2"><div><h2>${hiloMode === 'daily' ? '每日' : '每週'}高低點</h2><p class="sub">色條 = 當${hiloMode === 'daily' ? '日' : '週'}最低價的低點到高點範圍，橫線 = 平均。</p></div>
+      <div class="seg" id="hm"><button data-m="daily" class="${hiloMode==='daily'?'on':''}">每日</button><button data-m="weekly" class="${hiloMode==='weekly'?'on':''}">每週</button></div></div>
+      <div id="c5"></div><div id="hilo" style="margin-top:10px"></div></div>
+    <div class="grid2">
+      <div class="card"><h2>一天內哪個時段便宜</h2><p class="sub">各小時的平均最低價（所選期間，本機時間）</p><div id="c2"></div></div>
+      <div class="card"><h2>一週內哪天便宜</h2><p class="sub">星期幾的平均最低價（所選期間）</p><div id="c3"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>在架數量</h2><p class="sub">拍賣場上的總數量，數量暴增通常伴隨跌價</p><div id="c6"></div></div>
+      <div class="card"><h2>估計成交量</h2><p class="sub">兩次快照之間消失且尚未到期的掛單數量（估計值）</p><div id="c4"></div></div>
+    </div>
+    <div class="card"><h2>目前掛單價位分層（最便宜的 40 個價位）</h2><p class="sub">累積花費 = 從最便宜買到這一層總共要花多少。標示「買入區」的是價位不高於買入區的低價貨。</p><div id="depth"></div></div>`;
+  $('#rng').onclick = e => { const b = e.target.closest('button'); if(b){ detailDays = +b.dataset.d; pageItem(id); } };
+  $('#hm').onclick = e => { const b = e.target.closest('button'); if(b){ hiloMode = b.dataset.m; pageItem(id); } };
+
+  const day = 86400, T = d.series.map(r => r[0]), tTicks = [];
+  if(T.length){
+    if(detailDays <= 1){ const t = new Date(T[0]*1000); t.setMinutes(0,0,0);
+      for(let x = t.getTime()/1000; x <= T[T.length-1]; x += 3600){ const h = new Date(x*1000).getHours(); if(h % 4 === 0) tTicks.push([x, h + '時']); } }
+    else { const t = new Date(T[0]*1000); t.setHours(24,0,0,0); const every = Math.max(1, Math.ceil((T[T.length-1]-T[0])/day/9));
+      for(let x = t.getTime()/1000, i = 0; x <= T[T.length-1]; x += day, i++) if(i % every === 0){ const dt = new Date(x*1000); tTicks.push([x, `${dt.getMonth()+1}/${dt.getDate()}`]); } }
+  }
+  const priced = d.series.filter(r => r[1]), marks = [];
+  if(priced.length > 1){
+    const hi = priced.reduce((a,b) => b[1] > a[1] ? b : a), lo = priced.reduce((a,b) => b[1] < a[1] ? b : a);
+    if(hi[1] !== lo[1]) marks.push({x:hi[0], y:hi[1], label:'高 ' + moneyTxt(hi[1])}, {x:lo[0], y:lo[1], label:'低 ' + moneyTxt(lo[1]), above:false});
+  }
+  const P = d.plan, hlines = P && P.ready ? [{y:P.sell_at, label:'賣出區 ≥ ' + moneyTxt(P.sell_at)}, {y:P.buy_at, label:'買入區 ≤ ' + moneyTxt(P.buy_at)}] : [];
+  chart($('#c1'), {label:'價格走勢', height:320, xTicks:tTicks, xLabel:fmtTime, marks, hlines,
+    series:[{name:'市場價', color:C2, pts:d.series.map(r => [r[0], r[2]])}, {name:'最低價', color:C1, pts:d.series.map(r => [r[0], r[1]])}]});
+
+  const H = (hiloMode === 'daily' ? d.daily : d.weekly), Hc = H.slice().reverse();
+  const lab = k => { const [, mo, da] = k.split('-'); return `${+mo}/${+da}` + (hiloMode === 'weekly' ? ' 週' : ''); };
+  chart($('#c5'), {label:'高低點範圍', type:'range', height:220, stepX:1, xTicks:Hc.map((r,i) => [i, lab(r.key)]).filter((_, i) => i % Math.ceil(Hc.length/12) === 0),
+    xLabel:i => lab(Hc[i].key), series:[{name:'範圍', color:C1, pts:Hc.map((r,i) => [i, r.lo, r.hi, r.avg])}]});
+  $('#hilo').innerHTML = H.length ? `<div class="scroll"><table><thead><tr><th>${hiloMode === 'daily' ? '日期' : '週（起始日）'}</th><th>低點</th><th>低點時間</th><th>高點</th><th>高點時間</th><th>平均</th><th>波動幅度</th><th>收盤漲跌</th><th>平均在架</th><th>成交(估)</th></tr></thead><tbody>${
+    H.map(r => `<tr><td>${lab(r.key)}</td><td>${money(r.lo)}</td><td class="dim">${hiloMode === 'daily' ? fmtHM(r.lo_ts) : fmtMDH(r.lo_ts)}</td><td>${money(r.hi)}</td><td class="dim">${hiloMode === 'daily' ? fmtHM(r.hi_ts) : fmtMDH(r.hi_ts)}</td><td>${money(r.avg)}</td><td>${pctTxt(r.swing)}</td><td>${chg(r.open ? r.close/r.open - 1 : null)}</td><td>${num(r.qty, 0)}</td><td>${num(r.sold, 0)}</td></tr>`).join('')}</tbody></table></div>` : '';
+
+  const hmarks = []; const hv = d.hours.filter(h => h.price != null);
+  if(hv.length >= 6){ const lo = hv.reduce((a,b) => b.price < a.price ? b : a), hi = hv.reduce((a,b) => b.price > a.price ? b : a);
+    if(lo.h !== hi.h) hmarks.push({x:lo.h, y:lo.price, label:'最便宜', above:false}, {x:hi.h, y:hi.price, label:'最貴'}); }
+  chart($('#c2'), {label:'一天內的價格', dots:true, x0:0, x1:23, marks:hmarks, xTicks:[0,3,6,9,12,15,18,21].map(h => [h, h+'時']), xLabel:h => `${h}:00 – ${h}:59`,
+    series:[{name:'平均最低價', color:C1, pts:d.hours.map(h => [h.h, h.price])}]});
+  const WD = ['週一','週二','週三','週四','週五','週六','週日'];
+  chart($('#c3'), {label:'一週內的價格', dots:true, x0:-0.3, x1:6.3, xTicks:WD.map((w,i) => [i,w]), xLabel:i => WD[i],
+    series:[{name:'平均最低價', color:C1, pts:d.wdays.map(w => [w.d, w.price])}]});
+  chart($('#c6'), {label:'在架數量', money:false, unit:' 個', height:200, xTicks:tTicks, xLabel:fmtTime,
+    series:[{name:'在架數量', color:C1, pts:d.series.map(r => [r[0], r[3]])}]});
+  chart($('#c4'), {label:'估計成交量', type:'bar', money:false, unit:' 個', height:200, xTicks:tTicks, xLabel:fmtTime, stepX:3600,
+    series:[{name:'估計成交', color:C1, pts:d.series.map(r => [r[0], r[4]||0])}]});
+  const mx = Math.max(1, ...d.depth.map(r => r[1])); let cq = 0, cc = 0;
+  $('#depth').innerHTML = d.depth.length ? `<table><thead><tr><th>單價</th><th>數量</th><th>掛單數</th><th>累積數量</th><th>累積花費</th><th></th><th style="text-align:left;width:34%"></th></tr></thead><tbody>${
+    d.depth.map(r => { cq += r[1]; cc += r[0]*r[1]; const low = P && P.ready && r[0] <= P.buy_at;
+      return `<tr><td>${money(r[0])}</td><td>${r[1].toLocaleString()}</td><td>${r[2]}</td><td>${cq.toLocaleString()}</td><td>${money(cc)}</td><td>${low ? '<b class="up">買入區</b>' : ''}</td><td style="text-align:left"><span class="depthbar" style="width:${Math.max(2, r[1]/mx*100)}%"></span></td></tr>`; }).join('')}</tbody></table>`
+    : '<div class="empty">目前沒有直購掛單</div>';
+}
+
+function planCard(p){
+  if(!p) return '';
+  if(!p.ready) return `<div class="card"><h2>低買高賣計畫</h2><p class="sub" style="margin:0">需要至少 ${p.need} 份有價格的快照才能算出買入區與賣出區，目前 ${p.n} 份（約每小時增加一份）。</p></div>`;
+  const tips = {buy:'現在的最低價在買入區，是 7 天裡偏便宜的時候，可以考慮收購。', sell:'現在的最低價在賣出區，是 7 天裡偏貴的時候，適合把手上的貨掛出去。',
+    wait:'現在的價格在中間，買和賣都不划算，等它進入買入區或賣出區。', flat:'這個物品的高低價差扣掉 5% 手續費後賺不到錢，不適合這個做法。', none:'目前拍賣場上沒有這個物品的直購掛單。'};
+  return `<div class="card"><div class="head2"><div><h2>低買高賣計畫　${signalTag(p)}</h2><p class="sub">${tips[p.signal]}</p></div><div>${posBar(p)}</div></div>
+    <div class="tiles" style="margin:0">
+      <div class="tile" style="background:var(--raised)"><div class="k">買入區（單價不高於）</div><div class="v">${money(p.buy_at)}</div><div class="n">7 天裡最便宜的 25% 時間</div></div>
+      <div class="tile" style="background:var(--raised)"><div class="k">賣出區（單價不低於）</div><div class="v">${money(p.sell_at)}</div><div class="n">7 天裡最貴的 25% 時間</div></div>
+      <div class="tile" style="background:var(--raised)"><div class="k">每個淨賺（扣 5% 手續費）</div><div class="v ${p.net > 0 ? 'up' : ''}">${money(p.net)}</div><div class="n">報酬率 ${pctTxt(p.net_pct)}</div></div>
+      <div class="tile" style="background:var(--raised)"><div class="k">現在可掃的低價貨</div><div class="v">${p.sweep_qty ? p.sweep_qty.toLocaleString() + ' 個' : '沒有'}</div>
+        <div class="n">${p.sweep_qty ? `全掃要花 ${money(p.sweep_cost)}，在賣出區賣掉預估賺 ${money(p.sweep_profit)}` : '目前沒有掛單在買入區以下'}</div>
+        ${p.sweep_qty && p.next_price ? `<div class="n">掃完後最低價會變成 ${money(p.next_price)}</div>` : ''}</div>
+    </div></div>`;
+}
+
+/* ---------- 設定 ---------- */
+async function pageSettings(){
+  if(!ST.local){ location.hash = '#/db'; return; }
+  const A = await api('status'), c = A.cfg, col = A.collector;
+  app.innerHTML = `
+    <div class="card"><h2>狀態</h2><p class="sub">程式開著的時候，每 10 分鐘檢查一次，Blizzard 有新快照（約每小時）就會自動寫入。</p>
+      <div>拍賣場：<b>${esc(c.ah_name || '未選擇')}</b>　版本：${esc(A.versions[c.version] || '—')}</div>
+      <div>快照數：${ST.snapshots}　最後更新：${fmtTime(ST.last_ts)}　物品數：${ST.items.toLocaleString()}（已取得名稱 ${ST.named.toLocaleString()}）</div>
+      <div class="dim">抓取狀態：${esc(col.state)}${col.msg ? '　' + esc(col.msg) : ''}</div>
+      ${col.error ? `<div class="down">⚠ 錯誤：${esc(col.error)}</div>` : ''}
+      <div style="margin-top:10px"><button id="now" ${ST.demo?'disabled':''}>立即檢查一次</button></div></div>
+    <div class="card"><h2>1. Blizzard API 金鑰</h2>
+      <ol class="steps"><li>用 Battle.net 帳號登入 <code>develop.battle.net</code> → API Access → Create Client</li>
+        <li>建立後複製 Client ID 與 Client Secret；金鑰只會存在這台電腦的 <code>config.json</code></li></ol>
+      <div class="form">
+        <label>Client ID</label><input id="cid" value="${esc(A.client_id)}" autocomplete="off">
+        <label>Client Secret</label><input id="sec" type="password" placeholder="${A.has_secret ? '（已儲存，留空表示不變更）' : ''}" autocomplete="off">
+        <label>地區</label><select id="reg">${['tw','kr','us','eu'].map(r => `<option ${r===(c.region||'tw')?'selected':''}>${r}</option>`).join('')}</select>
+        <label>遊戲版本</label><select id="ver">${Object.entries(A.versions).map(([k,v]) => `<option value="${k}" ${k===(c.version||'forever')?'selected':''}>${esc(v)}</option>`).join('')}</select>
+      </div>
+      <div style="margin-top:12px"><button class="primary" id="save1" ${ST.demo?'disabled':''}>儲存並載入清單</button></div><div class="msg" id="m1"></div></div>
+    <div class="card"><h2>2. 拍賣場</h2><p class="sub">永恆版有兩組拍賣場（例如聯盟 #110 與 #111），對應不同的伺服器分流。不確定是哪一組時，先選一個，再拿遊戲內某個物品的最低價來對照；對不上就換另一組（換之前要先刪掉資料夾裡的 ah.db）。</p>
+      <div class="form"><label>伺服器</label><select id="realm"><option value="">請先完成步驟 1</option></select>
+        <label>拍賣場</label><select id="ah"><option value="">—</option></select></div>
+      <div style="margin-top:12px"><button class="primary" id="save2" disabled>儲存並開始抓取</button></div><div class="msg" id="m2"></div></div>`;
+  $('#now').onclick = async () => { await api('collect', {}); setTimeout(async () => { await refresh(); pageSettings(); }, 5000); };
+  const loadRealms = async () => {
+    $('#m1').textContent = '載入清單中…';
+    const d = await api('realms');
+    $('#realm').innerHTML = d.realms.map(r => `<option value="${r.id}" ${r.id===c.realm_id?'selected':''}>${esc(r.name)}</option>`).join('');
+    $('#m1').innerHTML = '<span class="up">✓ 金鑰有效</span>';
+    await $('#realm').onchange();
+  };
+  $('#realm').onchange = async () => {
+    const id = $('#realm').value; if(!id) return;
+    $('#ah').innerHTML = '<option>載入中（約 20 秒）…</option>';
+    const d = await api('ahs?realm_id=' + id);
+    $('#ah').innerHTML = d.ahs.map(a => `<option value="${a.id}" ${a.id===c.ah_id?'selected':''}>${esc(a.name)}</option>`).join('');
+    $('#save2').disabled = false;
+  };
+  $('#save1').onclick = async () => {
+    try { await api('config', {client_id:$('#cid').value.trim(), client_secret:$('#sec').value.trim(), region:$('#reg').value, version:$('#ver').value}); await loadRealms(); }
+    catch(e){ $('#m1').innerHTML = `<span class="down">⚠ ${esc(e.message)}</span>`; }
+  };
+  $('#save2').onclick = async () => {
+    try { const r = $('#realm'), a = $('#ah');
+      await api('config', {realm_id:+r.value, realm_name:r.selectedOptions[0].text, ah_id:+a.value, ah_name:a.selectedOptions[0].text.replace(/（.*$/, '')});
+      $('#m2').innerHTML = '<span class="up">✓ 已儲存，開始抓取…</span>'; setTimeout(refresh, 8000);
+    } catch(e){ $('#m2').innerHTML = `<span class="down">⚠ ${esc(e.message)}</span>`; }
+  };
+  if(A.has_secret && !ST.demo && !c.ah_id) loadRealms().catch(e => $('#m1').innerHTML = `<span class="down">⚠ ${esc(e.message)}</span>`);
+}
+
+/* ---------- 路由 ---------- */
+async function refresh(){
+  ST = await getJSON('data/status.json?t=' + Date.now());
+  $('#banner').innerHTML = ST.demo ? '<div class="banner">示範模式：以下全部是<b>模擬資料</b>，不是真實拍賣場價格。</div>' : '';
+  $('#pill').textContent = ST.snapshots ? `${ST.ah_name || ''}　更新 ${fmtTime(ST.last_ts)}　${ST.listings.toLocaleString()} 筆掛單` : '尚無資料';
+  $('nav a[data-p="settings"]').style.display = ST.local ? '' : 'none';
+}
+async function route(){
+  const h = location.hash || '#/db', p = h.split('/')[1];
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p || (p === 'item' && a.dataset.p === 'db')));
+  try {
+    await refresh();
+    if(p === 'item') await pageItem(+h.split('/')[2]);
+    else if(p === 'rec') await pageRec();
+    else if(p === 'watch') await pageWatch();
+    else if(p === 'settings') await pageSettings();
+    else await pageDb();
+  } catch(e){ app.innerHTML = `<div class="card down">⚠ ${esc(e.message)}</div>`; }
+}
+window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if(location.hash.startsWith('#/item/')) route(); }, 300); });
+// 有新快照時自動更新畫面（設定頁除外，避免打斷輸入）
+setInterval(async () => { const prev = ST && ST.last_ts, named = ST && ST.named; try { await refresh(); } catch(e){ return; }
+  if((ST.last_ts !== prev || ST.named !== named) && !location.hash.startsWith('#/settings') && document.activeElement.tagName !== 'INPUT') route(); }, 120000);
+route();
+</script>
+</body>
+</html>
