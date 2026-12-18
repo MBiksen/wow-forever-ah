@@ -135,7 +135,7 @@ class Collector:
                 retry_before = int(time.time()) - 86400
                 ids = [r[0] for r in db.execute(
                     "SELECT item_id FROM (SELECT item_id FROM summary UNION SELECT item_id FROM watch) "
-                    "WHERE item_id NOT IN (SELECT id FROM items WHERE (name IS NOT NULL AND icon IS NOT NULL) OR fetched>?)", (retry_before,))]
+                    "WHERE item_id NOT IN (SELECT id FROM items WHERE (name IS NOT NULL AND icon IS NOT NULL AND tip IS NOT NULL) OR fetched>?)", (retry_before,))]
                 cl = self.get_client()
                 cl.token()
 
@@ -153,12 +153,13 @@ class Collector:
                         stop = False
                         for iid, it, err in pool.map(fetch, ids[start:start + 80]):
                             if it:
-                                db.execute("INSERT OR REPLACE INTO items(id,name,quality,cls,subcls,sell_price,level,fetched,failed,icon,req_level) VALUES(?,?,?,?,?,?,?,?,0,?,?)",
-                                           (iid, it["name"], it["quality"], it["cls"], it["subcls"], it["sell_price"], it["level"], int(time.time()), it["icon"], it["req_level"]))
+                                db.execute("INSERT OR REPLACE INTO items(id,name,quality,cls,subcls,sell_price,level,fetched,failed,icon,req_level,tip) VALUES(?,?,?,?,?,?,?,?,0,?,?,?)",
+                                           (iid, it["name"], it["quality"], it["cls"], it["subcls"], it["sell_price"], it["level"], int(time.time()), it["icon"], it["req_level"], it["tip"]))
                             elif err in (0, 401, 403, 429):
                                 stop = True
                             else:
-                                db.execute("INSERT OR REPLACE INTO items(id,name,fetched,failed) VALUES(?,NULL,?,1)", (iid, int(time.time())))
+                                db.execute("INSERT INTO items(id,fetched,failed) VALUES(?,?,1) "
+                                           "ON CONFLICT(id) DO UPDATE SET fetched=excluded.fetched, failed=1", (iid, int(time.time())))
                         db.commit()
                         self.names_left = max(0, len(ids) - start - 80)
                         if stop:
@@ -232,6 +233,8 @@ class Handler(BaseHTTPRequestHandler):
                 if INDEX_CACHE[0] != key:
                     INDEX_CACHE = (key, export.index(db))
                 return self.send_json(INDEX_CACHE[1])
+            if path == "tips.json":
+                return self.send_json(export.tips(db))
             if path.startswith("item/") and path.endswith(".json"):
                 return self.send_json(export.item(db, int(path[5:-5])))
             self.send_json({"error": "not found"}, 404)

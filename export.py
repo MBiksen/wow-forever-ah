@@ -10,7 +10,7 @@ DETAIL_DAYS = 30     # 物品頁提供的每小時明細天數
 VERSION_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION")
 SPARK_POINTS = 24
 
-ROW_COLS = ["item_id", "name", "quality", "cls", "subcls", "icon", "vendor", "req_level",
+ROW_COLS = ["item_id", "name", "quality", "cls", "subcls", "icon", "vendor", "vendor_qty", "req_level",
             "cur_min", "cur_market", "cur_qty", "avg_market", "med", "p10", "p90", "volat", "sold_day",
             "buy_hour", "sell_hour", "margin", "margin_pct", "profit_day", "vs_med", "n_snaps", "lo7", "hi7", "chg24"]
 PLAN_COLS = ["ready", "n", "buy_at", "sell_at", "net", "net_pct", "pos", "sweep_qty", "sweep_cost", "sweep_profit", "signal"]
@@ -58,6 +58,18 @@ def index(db, plans=None):
     return {"cols": ROW_COLS + ["p_" + c for c in PLAN_COLS] + ["spark"], "rows": out}
 
 
+def tips(db):
+    """物品提示框內容（遊戲內滑鼠移到物品上看到的那些行），{物品 ID: 行陣列}。網站第一次需要時才載入。"""
+    out = {}
+    for iid, tip in db.execute("SELECT id, tip FROM items WHERE tip IS NOT NULL AND tip<>'[]' "
+                               "AND id IN (SELECT item_id FROM summary)"):
+        try:
+            out[iid] = json.loads(tip)
+        except ValueError:
+            pass
+    return out
+
+
 def item(db, item_id):
     d = store.item_detail(db, item_id, DETAIL_DAYS)
     for k in ("hours", "wdays", "best", "watched"):      # 這些由瀏覽器依所選期間計算
@@ -89,6 +101,8 @@ def write_site(db, out_dir, static_dir, extra_status=None):
             f.write(dumps(d))
     with open(os.path.join(out_dir, "data", "index.json"), "w", encoding="utf-8") as f:
         f.write(dumps(index(db, plans)))
+    with open(os.path.join(out_dir, "data", "tips.json"), "w", encoding="utf-8") as f:
+        f.write(dumps(tips(db)))
     with open(os.path.join(out_dir, "data", "status.json"), "w", encoding="utf-8") as f:
         f.write(dumps(status(db, extra_status)))
     return len(ids)

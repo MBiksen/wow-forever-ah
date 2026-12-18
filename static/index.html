@@ -112,6 +112,12 @@ code{background:var(--wash);padding:1px 5px;border-radius:4px}
 .qin{width:240px}
 .pbar{position:relative;display:inline-block;width:80px;height:6px;border-radius:3px;background:var(--grid)}
 .catsel,.msort{display:none}
+#itip{position:fixed;z-index:20;display:none;width:max-content;max-width:min(340px,calc(100vw - 16px));background:var(--raised);color:var(--ink);
+  border:1px solid var(--axis);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;white-space:normal;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#itip .it-n{font-weight:700;font-size:14px;margin-bottom:2px}
+#itip .it-l{display:flex;justify-content:space-between;gap:18px}
+#itip .it-l.g{color:var(--up)}#itip .it-l.y{color:var(--accent)}#itip .it-l.d{color:var(--ink2)}
+#itip .it-f{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:7px;padding-top:7px;border-top:1px solid var(--grid);color:var(--ink2);font-size:12px}
 footer{max-width:1440px;margin:0 auto;padding:4px 20px 24px;color:var(--ink2);font-size:12px;text-align:center}
 
 /* ---------- 平板：分類改成橫向捲動的標籤列 ---------- */
@@ -267,7 +273,65 @@ const itemName = r => r.name || `物品 #${r.item_id}`;
 const fmtTime = ts => ts ? new Date(ts*1000).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '—';
 const fmtHM = ts => new Date(ts*1000).toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', hour12:false});
 const fmtMDH = ts => { const d = new Date(ts*1000); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}時`; };
-const icon = (r, cls='') => r.icon ? `<img class="ico ${cls}" src="${esc(r.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.removeAttribute('src');this.style.visibility='hidden'">` : `<span class="ico ${cls}"></span>`;
+const icon = (r, cls='', id=r.item_id) => r.icon ? `<img class="ico ${cls}" data-tip="${id}" src="${esc(r.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.removeAttribute('src');this.style.visibility='hidden'">` : `<span class="ico ${cls}" data-tip="${id}"></span>`;
+
+/* ---------- 物品提示框：滑鼠移到圖示上顯示，手機點一下圖示 ---------- */
+let TIPS = null;
+const loadTips = () => TIPS || (TIPS = getJSON('data/tips.json?v=' + ST.last_ts).catch(() => ({})));
+const itip = document.body.appendChild(Object.assign(document.createElement('div'), {id:'itip'}));
+let tipFor = null, lastPT = 'mouse';
+function tipHTML(id, r, lines){
+  r = r || {};
+  let h = `<div class="it-n ${esc(r.quality||'')}">${esc(r.name || '物品 #' + id)}</div>`;
+  if(lines && lines.length) h += lines.map(([c, a, b]) => `<div class="it-l ${c}"><span>${esc(a)}</span>${b ? `<span>${esc(b)}</span>` : ''}</div>`).join('');
+  else {
+    const kind = [r.cls, r.subcls].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+    if(kind) h += `<div class="it-l d"><span>${esc(kind)}</span></div>`;
+    if(r.req_level) h += `<div class="it-l"><span>需要等級 ${r.req_level}</span></div>`;
+  }
+  const f = [];
+  if(r.vendor) f.push(`<span>售價 ${money(r.vendor)}</span>`);
+  if(r.cur_min != null) f.push(`<span>拍賣最低 ${money(r.cur_min)}</span>`);
+  return h + (f.length ? `<div class="it-f">${f.join('')}</div>` : '');
+}
+function placeTip(t, touch){
+  const rc = t.getBoundingClientRect(), w = itip.offsetWidth, h = itip.offsetHeight, M = 8;
+  let x, y;
+  if(touch){   // 手機：貼在圖示下方，放不下就改到上方（避開底部分頁列）
+    x = rc.left; y = rc.bottom + M;
+    if(y + h > innerHeight - 64) y = rc.top - h - M;
+  } else {
+    x = rc.right + 10; y = rc.top;
+    if(x + w > innerWidth - M) x = rc.left - w - 10;
+  }
+  itip.style.left = Math.max(M, Math.min(x, innerWidth - w - M)) + 'px';
+  itip.style.top = Math.max(M, Math.min(y, innerHeight - h - M)) + 'px';
+}
+async function showTip(t, touch){
+  tipFor = t;
+  const id = +t.dataset.tip;
+  let idx = [], tips = {};
+  try { [idx, tips] = await Promise.all([loadIndex(), loadTips()]); } catch(e){}
+  if(tipFor !== t || !t.isConnected) return;
+  itip.innerHTML = tipHTML(id, idx.find(r => r.item_id === id), tips[id]);
+  itip.style.display = 'block';
+  placeTip(t, touch);
+}
+function hideTip(){ tipFor = null; itip.style.display = 'none'; }
+document.addEventListener('pointerover', e => {
+  if(e.pointerType !== 'mouse') return;
+  const t = e.target.closest('[data-tip]');
+  if(t){ if(t !== tipFor) showTip(t, false); } else if(tipFor) hideTip();
+});
+document.addEventListener('pointerdown', e => { lastPT = e.pointerType; if(tipFor && e.target.closest('[data-tip]') !== tipFor) hideTip(); }, true);
+document.addEventListener('click', e => {   // 觸控：點圖示顯示提示框（不跳頁），再點一次或點別處收起；點物品名稱才進物品頁
+  const t = e.target.closest('[data-tip]');
+  if(!t || lastPT === 'mouse') return;
+  e.preventDefault(); e.stopPropagation();
+  if(tipFor === t) hideTip(); else showTip(t, true);
+}, true);
+window.addEventListener('scroll', () => { if(tipFor) hideTip(); }, {passive:true, capture:true});
+window.addEventListener('hashchange', hideTip);
 function spark(v){
   if(!v || v.length < 2) return DASH;
   const W = 96, H = 26, lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1;
@@ -302,6 +366,7 @@ const COLS = {
   qty:     {t:'數量', k:'cur_qty', f:r => num(r.cur_qty, 0)},
   vendor:  {t:'商店價', k:'vendor', f:r => r.vendor ? money(r.vendor) : DASH},
   vprofit: {t:'每個可賺', f:r => `<span class="up">${money(r.vendor - r.cur_min)}</span>`},
+  vqty:    {t:'低於商店價數量', f:r => r.vendor_qty == null ? DASH : num(r.vendor_qty, 0)},
   pos:     {t:'目前位置', f:r => posBar(r.plan)},
   buyat:   {t:'買入區 ≤', f:r => r.plan && r.plan.ready ? money(r.plan.buy_at) : DASH},
   sellat:  {t:'賣出區 ≥', f:r => r.plan && r.plan.ready ? money(r.plan.sell_at) : DASH},
@@ -539,8 +604,8 @@ async function pageRec(){
         <p class="sub">目前最低價落在近 7 天最便宜的 25% 區間，依「全掃後在賣出區賣掉的預估獲利」排序。</p>
         ${table(buy, ['name','cur','buyat','sellat','net','sweep','pos','sold','star'], null, need(ST.plan_need, `需要至少 ${ST.plan_need} 份快照才能算出買入區`))}</div>
       <div class="card"><h2>低於商店價：買來直接賣 NPC</h2>
-        <p class="sub">目前最低價比賣給 NPC 的價格還低。不需要歷史資料；下手前請在遊戲內再確認一次價格。</p>
-        ${table(vendor, ['name','cur','vendor','vprofit','qty','star'], null, '目前沒有低於商店價的物品')}</div>
+        <p class="sub">目前最低價比賣給 NPC 的價格還低。數量只計算單價低於商店價的掛單。不需要歷史資料；下手前請在遊戲內再確認一次價格。</p>
+        ${table(vendor, ['name','cur','vendor','vprofit','vqty','star'], null, '目前沒有低於商店價的物品')}</div>
       <div class="card"><h2>現在偏便宜：低於 7 日中位價 15% 以上</h2>
         <p class="sub">目前最低價明顯低於平常水準，而且有在賣。</p>
         ${table(cheap, ['name','cur','med','vs','spark','qty','sold','star'], null, need(12, '需要至少 12 份快照才能判斷「平常價」'))}</div>
@@ -592,7 +657,7 @@ async function pageItem(id){
     ? `<div class="hl"><span class="dim">高</span><b>${money(r.hi)}</b><span class="dim">${fmtMDH(r.hi_ts)}</span></div><div class="hl"><span class="dim">低</span><b>${money(r.lo)}</b><span class="dim">${fmtMDH(r.lo_ts)}</span></div><div class="n">平均 ${money(r.avg)}　波動 ${pctTxt((r.hi-r.lo)/r.lo)}</div>`
     : '<div class="v dim">—</div>'}</div>`;
   app.innerHTML = `
-    <div class="ihead"><a href="javascript:history.back()" class="dim">← 返回</a>${icon(info, 'lg')}
+    <div class="ihead"><a href="javascript:history.back()" class="dim">← 返回</a>${icon(info, 'lg', id)}
       <div><h2 class="${esc(info.quality||'')}">${esc(name)}</h2><div class="dim">${esc([info.cls, info.subcls].filter((x,i,a) => x && a.indexOf(x) === i).join(' · '))}${info.req_level ? '　需要等級 ' + info.req_level : ''}　ID ${id}${info.sell_price ? '　商店價 ' + money(info.sell_price) : ''}</div></div>
       <button class="star ${d.watched?'on':''}" style="font-size:14px;border:1px solid var(--axis);padding:6px 12px" data-label="1" data-star="${id}" data-on="${d.watched?1:0}">${d.watched?'★ 已關注':'☆ 加入關注'}</button>
     </div>

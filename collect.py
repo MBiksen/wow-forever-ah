@@ -23,7 +23,7 @@ def fetch_names(db, cl, budget_seconds=600):
     retry_before = int(time.time()) - 86400
     ids = [r[0] for r in db.execute(
         "SELECT item_id FROM summary WHERE item_id NOT IN "
-        "(SELECT id FROM items WHERE (name IS NOT NULL AND icon IS NOT NULL) OR fetched>?)", (retry_before,))]
+        "(SELECT id FROM items WHERE (name IS NOT NULL AND icon IS NOT NULL AND tip IS NOT NULL) OR fetched>?)", (retry_before,))]
     if not ids:
         return 0
 
@@ -42,14 +42,16 @@ def fetch_names(db, cl, budget_seconds=600):
             for iid, it, err in pool.map(fetch, ids[i:i + 80]):
                 now = int(time.time())
                 if it:
-                    db.execute("INSERT OR REPLACE INTO items(id,name,quality,cls,subcls,sell_price,level,fetched,failed,icon,req_level) "
-                               "VALUES(?,?,?,?,?,?,?,?,0,?,?)",
-                               (iid, it["name"], it["quality"], it["cls"], it["subcls"], it["sell_price"], it["level"], now, it["icon"], it["req_level"]))
+                    db.execute("INSERT OR REPLACE INTO items(id,name,quality,cls,subcls,sell_price,level,fetched,failed,icon,req_level,tip) "
+                               "VALUES(?,?,?,?,?,?,?,?,0,?,?,?)",
+                               (iid, it["name"], it["quality"], it["cls"], it["subcls"], it["sell_price"], it["level"], now, it["icon"], it["req_level"], it["tip"]))
                     done += 1
                 elif err in (0, 401, 403, 429):
                     stop = True
                 else:
-                    db.execute("INSERT OR REPLACE INTO items(id,name,fetched,failed) VALUES(?,NULL,?,1)", (iid, now))
+                    # 查不到：只記下時間（一天後重試），不要蓋掉之前已經抓到的名稱與圖示
+                    db.execute("INSERT INTO items(id,fetched,failed) VALUES(?,?,1) "
+                               "ON CONFLICT(id) DO UPDATE SET fetched=excluded.fetched, failed=1", (iid, now))
             db.commit()
             if stop or time.time() - start > budget_seconds:
                 break

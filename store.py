@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS item_stats_ts ON item_stats(ts);
 CREATE TABLE IF NOT EXISTS latest(auction_id INTEGER PRIMARY KEY, item_id INTEGER, qty INTEGER, unit INTEGER, time_left TEXT);
 CREATE INDEX IF NOT EXISTS latest_item ON latest(item_id);
 CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, name TEXT, quality TEXT, cls TEXT, subcls TEXT,
-  sell_price INTEGER, level INTEGER, fetched INTEGER, failed INTEGER DEFAULT 0, icon TEXT, req_level INTEGER);
+  sell_price INTEGER, level INTEGER, fetched INTEGER, failed INTEGER DEFAULT 0, icon TEXT, req_level INTEGER, tip TEXT);
 CREATE TABLE IF NOT EXISTS watch(item_id INTEGER PRIMARY KEY, added INTEGER);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS summary(
@@ -52,10 +52,10 @@ def migrate(db):
         db.execute("DROP TABLE summary")
         rebuilt = True
     icols = {r[1] for r in db.execute("PRAGMA table_info(items)")}
-    for col, typ in (("icon", "TEXT"), ("req_level", "INTEGER")):
+    for col, typ in (("icon", "TEXT"), ("req_level", "INTEGER"), ("tip", "TEXT")):
         if col not in icols:
             db.execute(f"ALTER TABLE items ADD COLUMN {col} {typ}")
-            db.execute("UPDATE items SET fetched=0")     # 讓背景程序重新抓一次以補上圖示
+            db.execute("UPDATE items SET fetched=0")     # 讓背景程序重新抓一次以補上圖示／提示框內容
     if kv_get(db, "names_v2") is None:      # 名稱查詢加了備援來源：之前查不到的物品重查一次
         db.execute("UPDATE items SET fetched=0 WHERE name IS NULL")
         db.execute("INSERT OR REPLACE INTO kv VALUES('names_v2','1')")
@@ -227,6 +227,9 @@ def rebuild_summary(db, days=WINDOW_DAYS):
 # ---- 查詢 -----------------------------------------------------------------
 SELECT_ROW = ("SELECT b.item_id AS item_id, " + ", ".join("s." + c for c in SUMMARY_COLS[1:]) +
               ", i.name, i.quality, i.cls, i.subcls, i.icon, i.sell_price AS vendor, i.req_level, "
+              # 單價低於商店價的掛單總數量（買來直接賣 NPC 有賺的部分）
+              "(SELECT SUM(l.qty) FROM latest l WHERE i.sell_price>0 AND l.item_id=b.item_id "
+              "AND l.unit>0 AND l.unit<i.sell_price) AS vendor_qty, "
               "(w.item_id IS NOT NULL) AS watched ")
 JOINS = {
     "all": "FROM summary b LEFT JOIN summary s ON s.item_id=b.item_id ",

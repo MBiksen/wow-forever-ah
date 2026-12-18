@@ -188,6 +188,7 @@ class Client:
                 "subcls": _name((d.get("item_subclass") or {}).get("name")),
                 "sell_price": d.get("sell_price") or 0,
                 "level": d.get("level") or 0,
+                "tip": json.dumps(build_tip(d), ensure_ascii=False, separators=(",", ":")),
             }
         raise last or ApiError(404, "item not found")
 
@@ -202,6 +203,74 @@ def url_ok(url, timeout=20):
         return False if e.code in (403, 404, 410) else None
     except Exception:
         return None
+
+
+def _ds(v):
+    """取出 API 裡各種形式的顯示文字（字串、{display_string}、{display:{display_string}}、{name}）。"""
+    if isinstance(v, dict):
+        return _ds(v.get("display_string") or v.get("display") or v.get("name"))
+    return re.sub(r"\s+", " ", v).strip() if isinstance(v, str) else ""
+
+
+def build_tip(d):
+    """把物品 API 的 preview_item 整理成遊戲內提示框的每一行。
+    每行是 [樣式, 文字] 或 [樣式, 左, 右]；樣式：'' 白字、'g' 綠字（裝備／使用效果）、'y' 黃字（敘述）、'd' 灰字。"""
+    p = d.get("preview_item") or {}
+    out = []
+
+    def add(style, text, right=None):
+        text, right = _ds(text), _ds(right)
+        if text:
+            out.append([style, text, right] if right else [style, text])
+
+    add("", p.get("binding"))
+    add("", p.get("unique_equipped"))
+    add("", p.get("limit_category"))
+    inv = p.get("inventory_type") or {}
+    if inv.get("type") == "BAG" and p.get("container_slots"):
+        add("", p.get("container_slots"))
+    elif inv.get("type") and inv.get("type") != "NON_EQUIP":
+        add("", inv, None if p.get("is_subclass_hidden") else p.get("item_subclass"))
+    w = p.get("weapon") or {}
+    if w:
+        add("", w.get("damage"), w.get("attack_speed"))
+        add("", w.get("dps"))
+    add("", p.get("armor"))
+    add("", p.get("shield_block"))
+    stats = p.get("stats") or []
+    for s in stats:
+        if not s.get("is_equip_bonus"):
+            add("", s)
+    add("", p.get("durability"))
+    req = p.get("requirements") or {}
+    for k in ("level", "skill", "playable_classes", "playable_races", "faction", "reputation", "ability"):
+        add("", req.get(k))
+    for s in stats:
+        if s.get("is_equip_bonus"):
+            add("g", s)
+    for s in p.get("spells") or []:
+        add("g", s.get("description"))
+    st = p.get("set") or {}
+    if st:
+        add("y", st)
+        for e in st.get("effects") or []:
+            add("d", e)
+    rc = p.get("recipe") or {}
+    if rc:
+        add("", "製造：" + _ds((rc.get("item") or {}).get("name")) if (rc.get("item") or {}).get("name") else "")
+        parts = []
+        for r in rc.get("reagents") or []:
+            n, q = _ds((r.get("reagent") or {}).get("name")), r.get("quantity") or 1
+            if n:
+                parts.append(n if q == 1 else f"{n} ×{q}")
+        add("d", "材料：" + "、".join(parts) if parts else rc.get("reagents_display_string"))
+    add("d", p.get("crafting_reagent"))
+    desc = _ds(p.get("description") or d.get("description"))
+    if desc:
+        add("y", f"「{desc}」")
+    if d.get("level"):
+        add("d", f"物品等級 {d['level']}")
+    return out
 
 
 def _name(v):
