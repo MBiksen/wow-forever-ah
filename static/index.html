@@ -110,17 +110,17 @@ ol.steps{margin:0 0 14px;padding-left:20px;color:var(--ink2)}
 code{background:var(--wash);padding:1px 5px;border-radius:4px}
 .head2{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .qin{width:240px}
+.pbar{position:relative;display:inline-block;width:80px;height:6px;border-radius:3px;background:var(--grid)}
+.catsel,.msort{display:none}
 footer{max-width:1440px;margin:0 auto;padding:4px 20px 24px;color:var(--ink2);font-size:12px;text-align:center}
 
 /* ---------- 平板：分類改成橫向捲動的標籤列 ---------- */
 @media (max-width:1100px){#pill .x{display:none}}
 @media (max-width:980px){
-  .side{position:static;max-height:none;display:flex;gap:6px;padding:6px;overflow-x:auto;scrollbar-width:none}
-  .side::-webkit-scrollbar{display:none}
-  .side a{flex:none;align-items:center;white-space:nowrap;padding:7px 12px;border:1px solid var(--border);border-radius:99px}
-  .side a.on{border-color:var(--accent)}
-  .side .subs{display:contents}
-  .side .subs a{padding-left:12px;border-style:dashed}
+  .side{position:static;max-height:none;overflow:visible;padding:8px}
+  .catlist{display:none}
+  .catsel{display:flex;gap:8px}
+  .catsel select{flex:1;min-width:0}
 }
 /* ---------- 手機 ---------- */
 @media (max-width:720px){
@@ -142,13 +142,24 @@ footer{max-width:1440px;margin:0 auto;padding:4px 20px 24px;color:var(--ink2);fo
   .card{padding:14px 12px;border-radius:10px;margin-bottom:12px}
   .row{gap:8px;margin-bottom:12px}
   .layout,.grid2{gap:12px}
-  .scroll{margin:0 -12px}
-  .scroll table{border-collapse:separate;border-spacing:0}
-  .scroll th,.scroll td{padding:8px 9px}
-  .scroll th:first-child,.scroll td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);padding-left:12px;box-shadow:1px 0 0 var(--grid)}
-  .scroll th:last-child,.scroll td:last-child{padding-right:12px}
-  td.name a{gap:8px}
-  td.name .t{max-width:36vw}
+  /* 表格改成卡片：每列一張，數值帶標籤，不需要左右滑 */
+  .msort{display:flex;gap:8px;align-items:center;color:var(--ink2);font-size:13px;white-space:nowrap}
+  .msort select{flex:1;min-width:0}
+  table.cards,table.cards tbody{display:block}
+  table.cards thead{display:none}
+  table.cards tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 0;position:relative;border-bottom:1px solid var(--grid)}
+  table.cards tbody tr:last-child{border-bottom:none;padding-bottom:2px}
+  table.cards tbody tr:hover{background:none}
+  table.cards td{display:block;padding:0;border:none;text-align:left;white-space:normal;min-width:0}
+  table.cards td[data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:400;color:var(--ink2);margin-bottom:1px}
+  table.cards td.head{grid-column:1/-1;font-weight:600;font-size:14px}
+  table.cards td.name{padding-right:44px}
+  table.cards td.name a{display:flex;gap:10px}
+  table.cards td.name a>span{min-width:0}
+  table.cards td.name .t{max-width:none;white-space:normal;font-size:14px}
+  table.cards td.starc{position:absolute;top:8px;right:-8px}
+  table.cards .pbar{width:48px}
+  #depth th,#depth td{padding:7px 5px;font-size:12px}
   .ico{width:30px;height:30px}
   .ico.lg{width:48px;height:48px}
   .pager{justify-content:center}
@@ -273,7 +284,7 @@ function signalTag(p){
 function posBar(p){
   if(!p || !p.ready || p.pos == null) return DASH;
   return `<span title="目前最低價比過去 7 天中 ${(p.pos*100).toFixed(0)}% 的時間都貴（0% = 最便宜，100% = 最貴）" style="display:inline-flex;align-items:center;gap:8px">
-    <span style="position:relative;display:inline-block;width:80px;height:6px;border-radius:3px;background:var(--grid)"><span style="position:absolute;left:25%;width:50%;top:0;bottom:0;background:var(--axis)"></span><span style="position:absolute;left:calc(${(p.pos*100).toFixed(0)}% - 5px);top:-3px;width:10px;height:12px;border-radius:3px;background:var(--ink)"></span></span>${(p.pos*100).toFixed(0)}%</span>`;
+    <span class="pbar"><span style="position:absolute;left:25%;width:50%;top:0;bottom:0;background:var(--axis)"></span><span style="position:absolute;left:calc(${(p.pos*100).toFixed(0)}% - 5px);top:-3px;width:10px;height:12px;border-radius:3px;background:var(--ink)"></span></span>${(p.pos*100).toFixed(0)}%</span>`;
 }
 
 /* ---------- 表格 ---------- */
@@ -307,8 +318,18 @@ function table(rows, cols, sort, emptyMsg){
   if(!rows.length) return `<div class="empty">${emptyMsg || '沒有符合條件的物品'}</div>`;
   const th = cols.map(c => { const C = COLS[c], s = sort && C.k, act = sort && sort.key === C.k;
     return `<th class="${s?'sort':''} ${act?'act':''}" ${s?`data-sort="${C.k}"`:''}>${C.t}${act ? (sort.desc ? ' ↓' : ' ↑') : ''}</th>`; }).join('');
-  const tb = rows.map(r => '<tr>' + cols.map(c => `<td class="${COLS[c].cls||''}">${COLS[c].f(r)}</td>`).join('') + '</tr>').join('');
-  return `<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`;
+  const tb = rows.map(r => '<tr>' + cols.map((c, i) => { const C = COLS[c];
+    return `<td class="${C.cls||''}${i ? '' : ' head'}${c === 'star' ? ' starc' : ''}"${i && c !== 'star' ? ` data-l="${C.t}"` : ''}>${C.f(r)}</td>`; }).join('') + '</tr>').join('');
+  const ms = sort ? `<div class="msort">排序<select data-msort aria-label="排序欄位">${cols.filter(c => COLS[c].k).map(c =>
+    `<option value="${COLS[c].k}" ${sort.key === COLS[c].k ? 'selected' : ''}>${COLS[c].t}</option>`).join('')}</select><button data-mdir>${sort.desc ? '↓ 遞減' : '↑ 遞增'}</button></div>` : '';
+  return `${ms}<div class="scroll"><table class="cards"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`;
+}
+// 桌面點表頭、手機用下拉選單，兩種排序操作共用
+function bindSort(root, S, load){
+  const pick = (k, toggle) => { if(toggle && S.sort === k) S.desc = !S.desc; else { S.sort = k; S.desc = k !== 'name'; } S.page = 0; load(); };
+  root.querySelectorAll('th.sort').forEach(th => th.onclick = () => pick(th.dataset.sort, true));
+  const sel = $('[data-msort]', root), dir = $('[data-mdir]', root);
+  if(sel){ sel.onchange = () => pick(sel.value, false); dir.onclick = () => pick(S.sort, true); }
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-star]');
@@ -444,7 +465,7 @@ function buildCats(rows){
 }
 async function pageDb(){
   if(!ST.snapshots){ app.innerHTML = needData(); return; }
-  const size = 50, all = await loadIndex(), cats = buildCats(all);
+  const size = innerWidth <= 720 ? 20 : 50, all = await loadIndex(), cats = buildCats(all);
   app.innerHTML = `<div class="layout"><aside class="side" id="side"></aside><div>
     ${ST.names_left ? `<div class="card" style="background:var(--warnbg);color:var(--warnink);padding:10px 16px">正在背景下載物品名稱與圖示，還剩約 ${ST.names_left.toLocaleString()} 個（下載完才會出現在分類裡）。</div>` : ''}
     <div class="card"><div class="row">
@@ -452,12 +473,16 @@ async function pageDb(){
       ${QUALS.map(([k,t]) => `<button class="chip ${dbS.quals.has(k)?'on':''}" data-q="${k}"><i style="background:var(--q-${k.toLowerCase()})"></i>${t}</button>`).join('')}
       <label><input type="checkbox" id="stock" ${dbS.stock?'checked':''}>只顯示目前有貨</label>
     </div><div id="tbl"></div><div class="pager" id="pager"></div></div></div></div>`;
-  const side = () => { const el = $('#side'), sl = el.scrollLeft; el.innerHTML =
+  const side = () => { const cur = cats.cats.find(c => c.name === dbS.cls), subs = cur && cur.subs.length > 1 ? cur.subs : [];
+    $('#side').innerHTML = `<div class="catsel"><select data-cs="c" aria-label="分類"><option value="">全部分類（${cats.total.toLocaleString()}）</option>${
+        cats.cats.map(c => `<option value="${esc(c.name)}" ${dbS.cls === c.name ? 'selected' : ''}>${esc(c.name)}（${c.n.toLocaleString()}）</option>`).join('')}${
+        cats.unnamed ? `<option value="?" ${dbS.cls === '?' ? 'selected' : ''}>尚未取得名稱（${cats.unnamed.toLocaleString()}）</option>` : ''}</select>${
+      subs.length ? `<select data-cs="s" aria-label="子分類"><option value="">全部子分類</option>${
+        subs.map(x => `<option value="${esc(x.name)}" ${dbS.subcls === x.name ? 'selected' : ''}>${esc(x.name)}（${x.n}）</option>`).join('')}</select>` : ''}</div><div class="catlist">` +
     `<a class="${!dbS.cls?'on':''}" data-c="">全部<span>${cats.total.toLocaleString()}</span></a>` +
     cats.cats.map(c => `<a class="${dbS.cls===c.name && !dbS.subcls?'on':''}" data-c="${esc(c.name)}">${esc(c.name)}<span>${c.n.toLocaleString()}</span></a>` +
       (dbS.cls === c.name && c.subs.length > 1 ? `<div class="subs">${c.subs.map(s => `<a class="${dbS.subcls===s.name?'on':''}" data-c="${esc(c.name)}" data-s="${esc(s.name)}">${esc(s.name)}<span>${s.n}</span></a>`).join('')}</div>` : '')).join('') +
-    (cats.unnamed ? `<a class="${dbS.cls==='?'?'on':''}" data-c="?">尚未取得名稱<span>${cats.unnamed.toLocaleString()}</span></a>` : '');
-    el.scrollLeft = sl; };
+    (cats.unnamed ? `<a class="${dbS.cls==='?'?'on':''}" data-c="?">尚未取得名稱<span>${cats.unnamed.toLocaleString()}</span></a>` : '') + '</div>'; };
   const load = () => {
     const q = dbS.q.toLowerCase();
     let rows = all.filter(r =>
@@ -470,9 +495,11 @@ async function pageDb(){
     $('#tbl').innerHTML = table(rows.slice(dbS.page*size, (dbS.page+1)*size), ['name','cur','chg','lo7','hi7','spark','qty','sold','vendor','star'], {key:dbS.sort, desc:dbS.desc});
     $('#pager').innerHTML = `共 ${rows.length.toLocaleString()} 項　<button id="pv" ${dbS.page<=0?'disabled':''}>上一頁</button> ${dbS.page+1} / ${pages} <button id="nx" ${dbS.page>=pages-1?'disabled':''}>下一頁</button>`;
     $('#pv').onclick = () => { dbS.page--; load(); window.scrollTo(0, 0); }; $('#nx').onclick = () => { dbS.page++; load(); window.scrollTo(0, 0); };
-    $('#tbl').querySelectorAll('th.sort').forEach(th => th.onclick = () => {
-      const k = th.dataset.sort; if(dbS.sort === k) dbS.desc = !dbS.desc; else { dbS.sort = k; dbS.desc = k !== 'name'; } dbS.page = 0; load(); });
+    bindSort($('#tbl'), dbS, load);
   };
+  $('#side').onchange = e => { const t = e.target;
+    if(t.dataset.cs === 'c'){ dbS.cls = t.value; dbS.subcls = ''; } else dbS.subcls = t.value;
+    dbS.page = 0; side(); load(); };
   $('#side').onclick = e => { const a = e.target.closest('a'); if(!a) return;
     dbS.cls = a.dataset.c; dbS.subcls = a.dataset.s || ''; dbS.page = 0; side(); load(); };
   let tm; $('#q').oninput = e => { clearTimeout(tm); tm = setTimeout(() => { dbS.q = e.target.value.trim(); dbS.page = 0; load(); }, 200); };
@@ -489,7 +516,7 @@ let gt; $('#gsearch').oninput = e => { clearTimeout(gt); gt = setTimeout(() => {
 const recF = {min_price:'', min_sold:'1'};
 async function pageRec(){
   if(!ST.snapshots){ app.innerHTML = needData(); return; }
-  const all = await loadIndex(), n = ST.snapshots, days = spanDays(), LIM = 25;
+  const all = await loadIndex(), n = ST.snapshots, days = spanDays(), LIM = innerWidth <= 720 ? 10 : 25;
   const need = (k, txt) => n >= k ? '目前沒有符合條件的物品' : `${txt}（目前只有 ${n} 份快照，約每小時增加一份）`;
   app.innerHTML = `
     <div class="card" style="padding:12px 18px"><div class="row" style="margin:0">
@@ -539,8 +566,7 @@ async function pageWatch(){
   const load = () => {
     const rows = sortRows([...getWatch()].map(id => byId.get(id) || {item_id:id, plan:null}), wS.sort, wS.desc);
     $('#tbl').innerHTML = table(rows, ['name','cur','signal','pos','buyat','sellat','net','sweep','spark','sold','star'], {key:wS.sort, desc:wS.desc}, '還沒有關注任何物品。到「資料庫」按 ☆ 加入。');
-    $('#tbl').querySelectorAll('th.sort').forEach(th => th.onclick = () => {
-      const k = th.dataset.sort; if(wS.sort === k) wS.desc = !wS.desc; else { wS.sort = k; wS.desc = k !== 'name'; } load(); });
+    bindSort($('#tbl'), wS, load);
   };
   $('#add').onclick = () => { const v = +$('#addid').value; if(v > 0){ setWatch(v, true); $('#addid').value = ''; load(); } };
   load();
@@ -613,8 +639,8 @@ async function pageItem(id){
   const lab = k => { const [, mo, da] = k.split('-'); return `${+mo}/${+da}` + (hiloMode === 'weekly' ? ' 週' : ''); };
   chart($('#c5'), {label:'高低點範圍', type:'range', height:220, stepX:1, xTicks:Hc.map((r,i) => [i, lab(r.key)]).filter((_, i) => i % Math.ceil(Hc.length/12) === 0),
     xLabel:i => lab(Hc[i].key), series:[{name:'範圍', color:C1, pts:Hc.map((r,i) => [i, r.lo, r.hi, r.avg])}]});
-  $('#hilo').innerHTML = H.length ? `<div class="scroll"><table><thead><tr><th>${hiloMode === 'daily' ? '日期' : '週（起始日）'}</th><th>低點</th><th>低點時間</th><th>高點</th><th>高點時間</th><th>平均</th><th>波動幅度</th><th>收盤漲跌</th><th>平均在架</th><th>成交(估)</th></tr></thead><tbody>${
-    H.map(r => `<tr><td>${lab(r.key)}</td><td>${money(r.lo)}</td><td class="dim">${hiloMode === 'daily' ? fmtHM(r.lo_ts) : fmtMDH(r.lo_ts)}</td><td>${money(r.hi)}</td><td class="dim">${hiloMode === 'daily' ? fmtHM(r.hi_ts) : fmtMDH(r.hi_ts)}</td><td>${money(r.avg)}</td><td>${pctTxt(r.swing)}</td><td>${chg(r.open ? r.close/r.open - 1 : null)}</td><td>${num(r.qty, 0)}</td><td>${num(r.sold, 0)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  $('#hilo').innerHTML = H.length ? `<div class="scroll"><table class="cards"><thead><tr><th>${hiloMode === 'daily' ? '日期' : '週（起始日）'}</th><th>低點</th><th>低點時間</th><th>高點</th><th>高點時間</th><th>平均</th><th>波動幅度</th><th>收盤漲跌</th><th>平均在架</th><th>成交(估)</th></tr></thead><tbody>${
+    H.map(r => `<tr><td class="head">${lab(r.key)}</td><td data-l="低點">${money(r.lo)}</td><td data-l="低點時間" class="dim">${hiloMode === 'daily' ? fmtHM(r.lo_ts) : fmtMDH(r.lo_ts)}</td><td data-l="高點">${money(r.hi)}</td><td data-l="高點時間" class="dim">${hiloMode === 'daily' ? fmtHM(r.hi_ts) : fmtMDH(r.hi_ts)}</td><td data-l="平均">${money(r.avg)}</td><td data-l="波動幅度">${pctTxt(r.swing)}</td><td data-l="收盤漲跌">${chg(r.open ? r.close/r.open - 1 : null)}</td><td data-l="平均在架">${num(r.qty, 0)}</td><td data-l="成交(估)">${num(r.sold, 0)}</td></tr>`).join('')}</tbody></table></div>` : '';
 
   const hmarks = []; const hv = d.hours.filter(h => h.price != null);
   if(hv.length >= 6){ const lo = hv.reduce((a,b) => b.price < a.price ? b : a), hi = hv.reduce((a,b) => b.price > a.price ? b : a);
@@ -629,9 +655,9 @@ async function pageItem(id){
   chart($('#c4'), {label:'估計成交量', type:'bar', money:false, unit:' 個', height:200, xTicks:tTicks, xLabel:fmtTime, stepX:3600,
     series:[{name:'估計成交', color:C1, pts:d.series.map(r => [r[0], r[4]||0])}]});
   const mx = Math.max(1, ...d.depth.map(r => r[1])); let cq = 0, cc = 0;
-  $('#depth').innerHTML = d.depth.length ? `<div class="scroll"><table><thead><tr><th>單價</th><th>數量</th><th>掛單數</th><th>累積數量</th><th>累積花費</th><th></th><th class="depth-bar" style="text-align:left;width:34%"></th></tr></thead><tbody>${
+  $('#depth').innerHTML = d.depth.length ? `<div class="scroll"><table><thead><tr><th>單價</th><th>數量</th><th class="depth-bar">掛單數</th><th>累積數量</th><th>累積花費</th><th></th><th class="depth-bar" style="text-align:left;width:34%"></th></tr></thead><tbody>${
     d.depth.map(r => { cq += r[1]; cc += r[0]*r[1]; const low = P && P.ready && r[0] <= P.buy_at;
-      return `<tr><td>${money(r[0])}</td><td>${r[1].toLocaleString()}</td><td>${r[2]}</td><td>${cq.toLocaleString()}</td><td>${money(cc)}</td><td>${low ? '<b class="up">買入區</b>' : ''}</td><td class="depth-bar" style="text-align:left"><span class="depthbar" style="width:${Math.max(2, r[1]/mx*100)}%"></span></td></tr>`; }).join('')}</tbody></table></div>`
+      return `<tr><td>${money(r[0])}</td><td>${r[1].toLocaleString()}</td><td class="depth-bar">${r[2]}</td><td>${cq.toLocaleString()}</td><td>${money(cc)}</td><td>${low ? '<b class="up">買入區</b>' : ''}</td><td class="depth-bar" style="text-align:left"><span class="depthbar" style="width:${Math.max(2, r[1]/mx*100)}%"></span></td></tr>`; }).join('')}</tbody></table></div>`
     : '<div class="empty">目前沒有直購掛單</div>';
 }
 
