@@ -7,6 +7,7 @@ import time
 import store
 
 DETAIL_DAYS = 30     # 物品頁提供的每小時明細天數
+VERSION_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION")
 SPARK_POINTS = 24
 
 ROW_COLS = ["item_id", "name", "quality", "cls", "subcls", "icon", "vendor", "req_level",
@@ -26,10 +27,20 @@ def dumps(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
 
+def app_version():
+    """網站版本號，來自專案根目錄的 VERSION 檔。"""
+    try:
+        with open(VERSION_FILE, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
 def status(db, extra=None):
     out = store.stats(db)
     out.update({"window_days": store.WINDOW_DAYS, "share": store.SHARE, "ah_cut": store.AH_CUT,
-                "plan_need": store.PLAN_MIN_SNAPS, "detail_days": DETAIL_DAYS, "generated": int(time.time())})
+                "plan_need": store.PLAN_MIN_SNAPS, "detail_days": DETAIL_DAYS, "generated": int(time.time()),
+                "app_version": app_version()})
     out.update(extra or {})
     return out
 

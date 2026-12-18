@@ -26,4 +26,14 @@ py server.py          # 本機版，金鑰填在設定頁
 py server.py --demo   # 模擬資料預覽
 ```
 
+## 版本
+
+目前版本寫在 `VERSION`，更新內容記錄在 [CHANGELOG.md](CHANGELOG.md)。發佈新版本的步驟：
+
+1. 修改 `VERSION` 並在 `CHANGELOG.md` 加上一段說明
+2. `git commit` 後打上標籤：`git tag -a v1.2.0 -m "v1.2.0"`
+3. `git push origin main --follow-tags`
+
+網站會在下一次排程（約每小時）重新產生時換成新版；想立刻生效可以到 Actions 手動執行 **Collect auction data**。
+
 非官方工具，與 Blizzard Entertainment 無關。
