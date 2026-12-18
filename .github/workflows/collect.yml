@@ -6,6 +6,11 @@ on:
     # 沒有新快照時會直接結束，不會重複寫入。
     - cron: "9,24,39,54 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "沒有新快照也重新產生網站"
+        type: boolean
+        default: true
 
 permissions:
   contents: write    # 把資料庫存到 Release、偶爾寫入保活檔
@@ -55,7 +60,7 @@ jobs:
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
-        run: python collect.py site ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        run: python collect.py site ${{ inputs.force && '--force' || '' }}
 
       - name: Save database
         if: steps.collect.outputs.changed == 'true'
