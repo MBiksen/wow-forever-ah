@@ -139,19 +139,21 @@ class Collector:
                 cl = self.get_client()
                 cl.token()
 
+                icons = dict(db.execute("SELECT id, icon FROM items WHERE icon IS NOT NULL AND icon<>''"))
+
                 def fetch(iid):
                     try:
-                        return iid, cl.item(iid), None
+                        return iid, cl.item(iid, icons.get(iid)), None
                     except blizzard.ApiError as e:
                         return iid, None, e.status
                     except Exception:
                         return iid, None, 0
 
                 self.names_left = len(ids)
-                with ThreadPoolExecutor(max_workers=8) as pool:     # 遠低於 Blizzard 每秒 100 次的上限
-                    for start in range(0, len(ids), 80):
+                with ThreadPoolExecutor(max_workers=16) as pool:    # 遠低於 Blizzard 每秒 100 次的上限
+                    for start in range(0, len(ids), 160):
                         stop = False
-                        for iid, it, err in pool.map(fetch, ids[start:start + 80]):
+                        for iid, it, err in pool.map(fetch, ids[start:start + 160]):
                             if it:
                                 db.execute("INSERT OR REPLACE INTO items(id,name,quality,cls,subcls,sell_price,level,fetched,failed,icon,req_level,tip) VALUES(?,?,?,?,?,?,?,?,0,?,?,?)",
                                            (iid, it["name"], it["quality"], it["cls"], it["subcls"], it["sell_price"], it["level"], int(time.time()), it["icon"], it["req_level"], it["tip"]))
@@ -161,7 +163,7 @@ class Collector:
                                 db.execute("INSERT INTO items(id,fetched,failed) VALUES(?,?,1) "
                                            "ON CONFLICT(id) DO UPDATE SET fetched=excluded.fetched, failed=1", (iid, int(time.time())))
                         db.commit()
-                        self.names_left = max(0, len(ids) - start - 80)
+                        self.names_left = max(0, len(ids) - start - 160)
                         if stop:
                             time.sleep(30)
                             break

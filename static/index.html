@@ -112,12 +112,19 @@ code{background:var(--wash);padding:1px 5px;border-radius:4px}
 .qin{width:240px}
 .pbar{position:relative;display:inline-block;width:80px;height:6px;border-radius:3px;background:var(--grid)}
 .catsel,.msort{display:none}
+.cp{flex:none;border:none;background:none;padding:5px 6px;border-radius:6px;color:var(--ink2);font-size:12px;font-weight:400;line-height:1;white-space:nowrap;opacity:.5;vertical-align:middle}
+.cp svg{display:block}
+tr:hover .cp,.ihead .cp,.cp:focus-visible{opacity:1}
+.cp:hover{color:var(--ink);background:var(--wash)}
+.cp.ok{color:var(--up);opacity:1}
+.ihead .cp{margin-left:6px}.ihead .cp svg{display:inline-block}
 #itip{position:fixed;z-index:20;display:none;width:max-content;max-width:min(340px,calc(100vw - 16px));background:var(--raised);color:var(--ink);
   border:1px solid var(--axis);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;white-space:normal;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #itip .it-n{font-weight:700;font-size:14px;margin-bottom:2px}
 #itip .it-l{display:flex;justify-content:space-between;gap:18px}
 #itip .it-l.g{color:var(--up)}#itip .it-l.y{color:var(--accent)}#itip .it-l.d{color:var(--ink2)}
-#itip .it-f{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:7px;padding-top:7px;border-top:1px solid var(--grid);color:var(--ink2);font-size:12px}
+#itip .it-f{display:grid;grid-template-columns:auto auto;gap:2px 18px;margin-top:7px;padding-top:7px;border-top:1px solid var(--grid);color:var(--ink2);font-size:12px}
+#itip .it-f b{font-weight:500;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
 footer{max-width:1440px;margin:0 auto;padding:4px 20px 24px;color:var(--ink2);font-size:12px;text-align:center}
 
 /* ---------- 平板：分類改成橫向捲動的標籤列 ---------- */
@@ -144,6 +151,7 @@ footer{max-width:1440px;margin:0 auto;padding:4px 20px 24px;color:var(--ink2);fo
   .chip{padding:7px 12px}
   .seg button{padding:8px 14px}
   .star{font-size:20px;padding:6px 10px;min-height:0}
+  .cp{min-height:0;padding:9px 10px;opacity:.8}
   .qin{width:auto;flex:1 0 100%}
   .card{padding:14px 12px;border-radius:10px;margin-bottom:12px}
   .row{gap:8px;margin-bottom:12px}
@@ -232,7 +240,7 @@ async function loadIndex(){
   IDX = d.rows.map(a => { const o = {}; d.cols.forEach((c, i) => o[c] = a[i]);
     o.plan = {ready:!!o.p_ready, n:o.p_n, need:ST.plan_need, buy_at:o.p_buy_at, sell_at:o.p_sell_at, net:o.p_net, net_pct:o.p_net_pct,
               pos:o.p_pos, sweep_qty:o.p_sweep_qty, sweep_cost:o.p_sweep_cost, sweep_profit:o.p_sweep_profit, signal:o.p_signal};
-    return o; });
+    return o; }).filter(o => o.name);   // 尚未取得名稱的物品先不顯示（Blizzard 查不到，或還沒抓到）；取得名稱後就會出現
   IDXV = v; return IDX;
 }
 const getWatch = () => { try { return new Set(JSON.parse(localStorage.getItem('watch') || '[]')); } catch(e){ return new Set(); } };
@@ -275,6 +283,25 @@ const fmtHM = ts => new Date(ts*1000).toLocaleTimeString('zh-TW', {hour:'2-digit
 const fmtMDH = ts => { const d = new Date(ts*1000); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}時`; };
 const icon = (r, cls='', id=r.item_id) => r.icon ? `<img class="ico ${cls}" data-tip="${id}" src="${esc(r.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.removeAttribute('src');this.style.visibility='hidden'">` : `<span class="ico ${cls}" data-tip="${id}"></span>`;
 
+/* ---------- 複製物品名稱（貼到遊戲內拍賣場搜尋） ---------- */
+const CP_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1"/></svg>';
+const copyBtn = name => name ? `<button type="button" class="cp" data-copy="${esc(name)}" title="複製物品名稱" aria-label="複製物品名稱">${CP_ICON}</button>` : '';
+async function copyText(s){
+  try { await navigator.clipboard.writeText(s); return true; } catch(e){}
+  const ta = Object.assign(document.createElement('textarea'), {value:s});   // 舊瀏覽器或非 HTTPS 的備援
+  ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch(e){}
+  ta.remove(); return ok;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]');
+  if(!b) return;
+  e.preventDefault(); e.stopPropagation();   // 按鈕在物品連結裡：只複製，不跳到物品頁
+  const ok = await copyText(b.dataset.copy);
+  b.classList.toggle('ok', ok); b.innerHTML = ok ? '✓ 已複製' : '複製失敗';
+  clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('ok'); b.innerHTML = CP_ICON; }, 1300);
+}, true);
+
 /* ---------- 物品提示框：滑鼠移到圖示上顯示，手機點一下圖示 ---------- */
 let TIPS = null;
 const loadTips = () => TIPS || (TIPS = getJSON('data/tips.json?v=' + ST.last_ts).catch(() => ({})));
@@ -283,16 +310,19 @@ let tipFor = null, lastPT = 'mouse';
 function tipHTML(id, r, lines){
   r = r || {};
   let h = `<div class="it-n ${esc(r.quality||'')}">${esc(r.name || '物品 #' + id)}</div>`;
+  const kind = [r.cls, r.subcls].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+  if(kind) h += `<div class="it-l d"><span>${esc(kind)}</span></div>`;
   if(lines && lines.length) h += lines.map(([c, a, b]) => `<div class="it-l ${c}"><span>${esc(a)}</span>${b ? `<span>${esc(b)}</span>` : ''}</div>`).join('');
-  else {
-    const kind = [r.cls, r.subcls].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
-    if(kind) h += `<div class="it-l d"><span>${esc(kind)}</span></div>`;
-    if(r.req_level) h += `<div class="it-l"><span>需要等級 ${r.req_level}</span></div>`;
-  }
+  else h += (r.req_level ? `<div class="it-l"><span>需要等級 ${r.req_level}</span></div>` : '') + '<div class="it-l d"><span>物品詳細內容尚未下載</span></div>';
+  // 遊戲內提示框沒有的行情資料：材料類物品在遊戲裡本來就只有一兩行，補上這些才有參考價值
   const f = [];
-  if(r.vendor) f.push(`<span>售價 ${money(r.vendor)}</span>`);
-  if(r.cur_min != null) f.push(`<span>拍賣最低 ${money(r.cur_min)}</span>`);
-  return h + (f.length ? `<div class="it-f">${f.join('')}</div>` : '');
+  if(r.vendor) f.push(['賣給商人', money(r.vendor)]);
+  if(r.cur_min != null) f.push(['拍賣最低價', money(r.cur_min)]);
+  if(r.med != null) f.push(['7 日中位價', money(r.med)]);
+  if(r.lo7 != null && r.hi7 != null && r.hi7 !== r.lo7) f.push(['7 日高低', `${money(r.lo7)}～ ${money(r.hi7)}`]);
+  if(r.item_id) f.push(['在架數量', r.cur_min != null ? num(r.cur_qty, 0) : '<span class="dim">目前無貨</span>']);
+  if(r.sold_day > 0) f.push(['日銷量（估）', num(r.sold_day)]);
+  return h + (f.length ? `<div class="it-f">${f.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>` : '');
 }
 function placeTip(t, touch){
   const rc = t.getBoundingClientRect(), w = itip.offsetWidth, h = itip.offsetHeight, M = 8;
@@ -353,7 +383,7 @@ function posBar(p){
 
 /* ---------- 表格 ---------- */
 const COLS = {
-  name:    {t:'物品', k:'name', cls:'name', f:r => `<a href="#/item/${r.item_id}">${icon(r)}<span><span class="t ${esc(r.quality||'')}">${esc(itemName(r))}</span><span class="m">${esc([r.cls, r.subcls].filter((x,i,a) => x && a.indexOf(x) === i).join(' · ') || 'ID ' + r.item_id)}</span></span></a>`},
+  name:    {t:'物品', k:'name', cls:'name', f:r => `<a href="#/item/${r.item_id}">${icon(r)}<span><span class="t ${esc(r.quality||'')}">${esc(itemName(r))}</span><span class="m">${esc([r.cls, r.subcls].filter((x,i,a) => x && a.indexOf(x) === i).join(' · ') || 'ID ' + r.item_id)}</span></span>${copyBtn(r.name)}</a>`},
   cur:     {t:'最低價', k:'cur_min', f:r => money(r.cur_min)},
   med:     {t:'7日中位價', k:'med', f:r => money(r.med)},
   chg:     {t:'24h 漲跌', k:'chg24', f:r => chg(r.chg24)},
@@ -658,7 +688,7 @@ async function pageItem(id){
     : '<div class="v dim">—</div>'}</div>`;
   app.innerHTML = `
     <div class="ihead"><a href="javascript:history.back()" class="dim">← 返回</a>${icon(info, 'lg', id)}
-      <div><h2 class="${esc(info.quality||'')}">${esc(name)}</h2><div class="dim">${esc([info.cls, info.subcls].filter((x,i,a) => x && a.indexOf(x) === i).join(' · '))}${info.req_level ? '　需要等級 ' + info.req_level : ''}　ID ${id}${info.sell_price ? '　商店價 ' + money(info.sell_price) : ''}</div></div>
+      <div><h2 class="${esc(info.quality||'')}">${esc(name)}${copyBtn(info.name)}</h2><div class="dim">${esc([info.cls, info.subcls].filter((x,i,a) => x && a.indexOf(x) === i).join(' · '))}${info.req_level ? '　需要等級 ' + info.req_level : ''}　ID ${id}${info.sell_price ? '　商店價 ' + money(info.sell_price) : ''}</div></div>
       <button class="star ${d.watched?'on':''}" style="font-size:14px;border:1px solid var(--axis);padding:6px 12px" data-label="1" data-star="${id}" data-on="${d.watched?1:0}">${d.watched?'★ 已關注':'☆ 加入關注'}</button>
     </div>
     <div class="tiles">

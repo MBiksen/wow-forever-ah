@@ -59,6 +59,9 @@ def migrate(db):
     if kv_get(db, "names_v2") is None:      # 名稱查詢加了備援來源：之前查不到的物品重查一次
         db.execute("UPDATE items SET fetched=0 WHERE name IS NULL")
         db.execute("INSERT OR REPLACE INTO kv VALUES('names_v2','1')")
+    if kv_get(db, "tips_v2") is None:       # 提示框多了「觸發任務」等欄位：已抓過的重抓一次
+        db.execute("UPDATE items SET tip=NULL, fetched=0 WHERE tip IS NOT NULL")
+        db.execute("INSERT OR REPLACE INTO kv VALUES('tips_v2','1')")
     db.commit()
     db.executescript(SCHEMA)
     return rebuilt

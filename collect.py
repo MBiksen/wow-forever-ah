@@ -27,19 +27,21 @@ def fetch_names(db, cl, budget_seconds=600):
     if not ids:
         return 0
 
+    icons = dict(db.execute("SELECT id, icon FROM items WHERE icon IS NOT NULL AND icon<>''"))
+
     def fetch(iid):
         try:
-            return iid, cl.item(iid), None
+            return iid, cl.item(iid, icons.get(iid)), None
         except blizzard.ApiError as e:
             return iid, None, e.status
         except Exception:
             return iid, None, 0
 
     done, start = 0, time.time()
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        for i in range(0, len(ids), 80):
+    with ThreadPoolExecutor(max_workers=16) as pool:     # 遠低於 Blizzard 每秒 100 次的上限
+        for i in range(0, len(ids), 160):
             stop = False
-            for iid, it, err in pool.map(fetch, ids[i:i + 80]):
+            for iid, it, err in pool.map(fetch, ids[i:i + 160]):
                 now = int(time.time())
                 if it:
                     db.execute("INSERT OR REPLACE INTO items(id,name,quality,cls,subcls,sell_price,level,fetched,failed,icon,req_level,tip) "

@@ -163,7 +163,8 @@ class Client:
         except ApiError:
             return None
 
-    def item(self, item_id):
+    def item(self, item_id, icon=None):
+        """icon：已經有圖示網址時傳入，就不再多查一次圖示（重抓提示框內容時可省下一半的請求）。"""
         last = None
         # 永恆的物品資料庫不完整（許多舊物品會 404），查不到時改查經典版的資料
         for ver in dict.fromkeys([self.version, "classic1x", "classic"]):
@@ -174,12 +175,12 @@ class Client:
                 if e.status in (401, 403, 429) or e.status == 0:
                     raise
                 continue
-            icon = None
-            try:
-                _, _, md = self.get(f"/data/wow/media/item/{item_id}", kind="static", version=ver)
-                icon = next((a.get("value") for a in md.get("assets", []) if a.get("key") == "icon"), None)
-            except ApiError:
-                pass
+            if not icon:
+                try:
+                    _, _, md = self.get(f"/data/wow/media/item/{item_id}", kind="static", version=ver)
+                    icon = next((a.get("value") for a in md.get("assets", []) if a.get("key") == "icon"), None)
+                except ApiError:
+                    pass
             return {
                 "icon": icon, "req_level": d.get("required_level") or 0,
                 "name": _name(d.get("name")) or f"#{item_id}",
@@ -223,7 +224,9 @@ def build_tip(d):
         if text:
             out.append([style, text, right] if right else [style, text])
 
+    add("y", p.get("name_description"))
     add("", p.get("binding"))
+    add("", p.get("item_starts_quest"))
     add("", p.get("unique_equipped"))
     add("", p.get("limit_category"))
     inv = p.get("inventory_type") or {}
