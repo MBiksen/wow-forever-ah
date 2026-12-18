@@ -3,13 +3,10 @@ main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-# 網站本體：由 collect.py 產生的靜態檔案
-[assets]
-directory = "../site"
-
 [triggers]
 # UTC 時間。Blizzard 約在每小時 14 分更新；17 分抓一次，47 分再補一次以防漏掉
 crons = ["17 * * * *", "47 * * * *"]
 
 [vars]
 GITHUB_REPO = "MBiksen/wow-forever-ah"
+ORIGIN = "https://mbiksen.github.io/wow-forever-ah"
